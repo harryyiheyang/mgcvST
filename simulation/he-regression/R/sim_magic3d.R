@@ -62,7 +62,8 @@ mu0 <- as.numeric(t(lev[des$lev, ]))
 ids <- sprintf("g%04d", seq_len(p))
 i1 <- seq(1L, p, by = 2L)
 i2 <- i1 + 1L
-BPPARAM <- if (threads > 1L) MulticoreParam(threads) else SerialParam()
+rm(S, eg, H, geo)
+invisible(gc())
 
 for (r in reps) {
   f <- file.path(out.dir, sprintf("magic3d_rep%03d.csv", r))
@@ -77,9 +78,12 @@ for (r in reps) {
   Y <- t(matrix(rnbinom(n * p, mu = exp(eta), size = size), n, p))
   storage.mode(Y) <- "double"
   rownames(Y) <- ids
+  rm(Z, eta)
 
-  scan <- spdeST.scan(Y, model, feature_id = ids, BPPARAM = BPPARAM, chunk_size = 25L)
-  fit <- spdeST.estimate(scan, Y, features = "all", BPPARAM = BPPARAM, chunk_size = 25L)
+  scan <- spdeST.scan(Y, model, feature_id = ids, BPPARAM = SerialParam(),
+                      chunk_size = 100L, threads = threads)
+  fit <- spdeST.estimate(scan, Y, features = "all", BPPARAM = SerialParam(),
+                      chunk_size = 100L, threads = threads)
   tst <- spdeST.test(fit, pairs = cbind(i1, i2), threads = threads, moments = "pcalearning",
                      rank = rank, adjust = "none", verbose = FALSE)
   z <- tst$results[match(i1, tst$results$i), ]

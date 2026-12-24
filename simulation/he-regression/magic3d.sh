@@ -2,8 +2,8 @@
 # sbatch --array=1-10 magic3d.sh        2 replicates per task
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=16
-#SBATCH --mem=96G
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=46G
 #SBATCH --time=12:00:00
 #SBATCH --job-name=he_magic
 #SBATCH --output=logs/magic3d_%a.out
