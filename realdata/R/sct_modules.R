@@ -10,7 +10,7 @@ args <- commandArgs(trailingOnly = TRUE)
 root <- normalizePath(args[1L], mustWork = TRUE)
 data <- match.arg(args[2L], c("magic3d", "visium_b"))
 source(file.path(root, "R", "common.R")); rd_load()
-N_VAR <- 3000L; N_FIT <- 2000L; MIN_CELLS <- 5L; SEED <- 20261123L; BLOCK <- 500L
+N_VAR <- 3000L; N_FIT <- 2000L; MIN_CELLS <- 5L; SEED <- 20261123L; BLOCK <- 500L; DETECT <- 0.995
 branch <- c(magic3d = "with_celltype", visium_b = "celltype")[[data]]
 ours <- file.path(root, "out", paste0(data, "_", branch))
 options(width = 250)
@@ -67,6 +67,11 @@ network <- function(S) {
   l <- as.integer(dynamicTreeCut::cutreeDynamic(H, distM = 1 - TOM, minClusterSize = para$minClusterSize,
                                                 deepSplit = para$deepSplit, verbose = 0))
   names(l) <- rownames(S); m <- spdeST:::.mgcvst_wgcna_merge(S, l, para$mergeCutHeight)
+  h <- as.integer(dynamicTreeCut::cutreeDynamic(H, distM = 1 - TOM, minClusterSize = para$minClusterSize, cutHeight = DETECT,
+                                                deepSplit = para$deepSplit, verbose = 0))
+  names(h) <- rownames(S); h <- spdeST:::.mgcvst_wgcna_merge(S, h, para$mergeCutHeight)$labels
+  cat(sprintf("\nWith the tree cut at %.3f (the default of blockwiseModules): %d modules, %d grey, adjusted Rand index with the modules below %.3f\n",
+              DETECT, max(h), sum(h == 0L), WGCNA::randIndex(table(h, m$labels))))
   list(unmerged = l, labels = m$labels, kME = m$kME, kWithin = WGCNA::intramodularConnectivity(adj, colors = unname(m$labels))$kWithin)
 }
 nb <- stats::setNames(G0$module, own); sym <- stats::setNames(symbol, id)
