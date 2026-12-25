@@ -108,11 +108,12 @@ W$modules
 W$networks$selected$TOM
 
 # Analyze previously selected blocks separately, preserving their gene order.
-W <- spdeST.wgcna(tested, indices = list(block1 = genes1, block2 = genes2), wgcna.para = list(power = 6))
+W <- spdeST.wgcna(tested, indices = list(block1 = genes1, block2 = genes2), wgcna.para = list(power = 12))
 ```
 
-The defaults are signed adjacency, power 6, signed TOM, average linkage,
-minimum module size 20 and `deepSplit = 1`. A named `wgcna.para` list overrides
+The defaults are signed adjacency, power 12, signed TOM, average linkage,
+minimum module size 20, `deepSplit = 2` and merging of modules whose eigengenes
+are closer than 0.15. A named `wgcna.para` list overrides
 only the supplied settings. Module labels are local to each gene
 block; label zero indicates an unassigned gene. An estimate of a discovered
 pair outside `[-1, 1]`

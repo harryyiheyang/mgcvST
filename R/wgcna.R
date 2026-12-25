@@ -1,7 +1,8 @@
 # Normalize named WGCNA overrides without changing unspecified defaults.
 .mgcvst_wgcna_parameters <- function(wgcna.para) {
-  out <- list(networkType = "signed", power = 6, TOMType = "signed",
-              hclustMethod = "average", minClusterSize = 20L, deepSplit = 1L)
+  out <- list(networkType = "signed", power = 12, TOMType = "signed",
+              hclustMethod = "average", minClusterSize = 20L, deepSplit = 2L,
+              mergeCutHeight = 0.15)
   if (is.null(wgcna.para)) return(out)
   if (!is.list(wgcna.para)) stop("wgcna.para must be NULL or a named list.")
   if (!length(wgcna.para)) return(out)
@@ -25,7 +26,7 @@
       stop("wgcna.para$", x, " must be one of: ", paste(choices[[x]], collapse = ", "), ".")
     }
   }
-  for (x in c("power", "minClusterSize", "deepSplit")) {
+  for (x in c("power", "minClusterSize", "deepSplit", "mergeCutHeight")) {
     z <- out[[x]]
     if (!is.numeric(z) || length(z) != 1L || !is.finite(z)) {
       stop("wgcna.para$", x, " must be one finite number.")
@@ -37,6 +38,9 @@
   }
   if (out$deepSplit < 0 || out$deepSplit > 4 || out$deepSplit != floor(out$deepSplit)) {
     stop("wgcna.para$deepSplit must be an integer from 0 to 4.")
+  }
+  if (out$mergeCutHeight < 0 || out$mergeCutHeight > 1) {
+    stop("wgcna.para$mergeCutHeight must be between 0 and 1.")
   }
   out$minClusterSize <- as.integer(out$minClusterSize)
   out$deepSplit <- as.integer(out$deepSplit)
@@ -154,18 +158,23 @@
         minClusterSize = para$minClusterSize, deepSplit = para$deepSplit,
         verbose = 0))
     names(labels) <- id
+    unmerged <- labels
+    merge <- .mgcvst_wgcna_merge(z$similarity, labels, para$mergeCutHeight)
+    labels <- merge$labels
     tab <- data.frame(feature_id = id, module = unname(labels),
                       color = WGCNA::labels2colors(labels),
                       stringsAsFactors = FALSE)
     networks[[nm]] <- list(feature_id = id, correlation = R, pairs = z$pairs,
       limited = z$limited,
       covariance = z$covariance, variance_at_floor = at_floor,
-      adjacency = adj, TOM = TOM, tree = H, labels = labels, modules = tab,
+      adjacency = adj, TOM = TOM, tree = H, unmerged = unmerged, labels = labels,
+      eigengene_correlation = merge$eigengene_correlation, kME = merge$kME, modules = tab,
       status = status)
     modules[[nm]] <- data.frame(component = nm, tab, stringsAsFactors = FALSE)
     if (verbose) {
       message("Block '", nm, "': ", length(id), " genes, ",
-              length(unique(labels[labels > 0L])), " modules, ",
+              length(unique(labels[labels > 0L])), " modules (",
+              length(unique(unmerged[unmerged > 0L])), " before merging), ",
               sum(labels == 0L), " grey; ", z$pairs, " discovered pairs, ",
               z$limited, " limited to [-1, 1]; ", length(at_floor),
               " genes with the variance at its lower limit; ", status, ".")
@@ -192,14 +201,26 @@
 #' `fastcluster::hclust()`, `dynamicTreeCut::cutreeDynamic()` and
 #' `WGCNA::labels2colors()`. Blocks are selected explicitly.
 #'
+#' Modules with close eigengenes are merged as in
+#' `WGCNA::mergeCloseModules()`: average linkage of one minus the correlation
+#' of the eigengenes, cut at `mergeCutHeight` and repeated until no modules
+#' merge. The eigengene of a module is the first principal component of its
+#' standardized features, so the correlation of two eigengenes is
+#' `v_k' R_km v_m / sqrt(l_k l_m)`, with `R` the similarity matrix and `l_k`,
+#' `v_k` the largest eigenvalue and its eigenvector of the block of module `k`;
+#' it is computed from the similarity alone.
+#'
 #' @param test A result of [spdeST.test()] over the pairs of the selected
 #'   genes; `keep = "discoveries"` holds all that is read.
 #' @param indices Required gene IDs, integer positions in `test$feature_id`,
 #'   or a named list of such vectors. Each block must contain at least two distinct
 #'   genes. A vector defines the block named `selected`. Gene order is preserved.
 #' @param wgcna.para `NULL`, an empty list, or named partial overrides of:
-#'   `networkType = "signed"`, `power = 6`, `TOMType = "signed"`,
-#'   `hclustMethod = "average"`, `minClusterSize = 20L`, `deepSplit = 1L`.
+#'   `networkType = "signed"`, `power = 12`, `TOMType = "signed"`,
+#'   `hclustMethod = "average"`, `minClusterSize = 20L`, `deepSplit = 2L`,
+#'   `mergeCutHeight = 0.15`. The power is the value that the WGCNA guidance
+#'   gives for signed networks; the last three are the defaults of
+#'   `WGCNA::blockwiseModules()`.
 #'   Unspecified settings keep these defaults; unknown names are errors.
 #'   Blocks smaller than `minClusterSize` retain their matrices and receive
 #'   grey (zero) labels, without changing the requested module size.
@@ -214,7 +235,10 @@
 #'   variances, with the variances on the diagonal), `variance_at_floor` (the
 #'   genes whose spatial fit ended on the lower limit of the variance: their
 #'   correlations are computed at that limit and are not estimates),
-#'   adjacency, TOM, tree, labels, modules and status),
+#'   adjacency, TOM, tree, `unmerged` (the labels of the tree cut), `labels`
+#'   (after merging, numbered by decreasing size), `eigengene_correlation`
+#'   (of the merged modules), `kME` (the correlation of a gene with the
+#'   eigengene of its module), modules and status),
 #'   `settings`, and `timing`.
 #'   A zero module label means unassigned (grey). Module labels are local to
 #'   each input block. No biological annotations are inferred automatically.

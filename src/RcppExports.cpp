@@ -93,6 +93,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// mgcvst_module_eigengenes_cpp
+Rcpp::List mgcvst_module_eigengenes_cpp(const Rcpp::NumericMatrix& R, const Rcpp::IntegerVector& label, int modules);
+RcppExport SEXP _spdeST_mgcvst_module_eigengenes_cpp(SEXP RSEXP, SEXP labelSEXP, SEXP modulesSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type R(RSEXP);
+    Rcpp::traits::input_parameter< const Rcpp::IntegerVector& >::type label(labelSEXP);
+    Rcpp::traits::input_parameter< int >::type modules(modulesSEXP);
+    rcpp_result_gen = Rcpp::wrap(mgcvst_module_eigengenes_cpp(R, label, modules));
+    return rcpp_result_gen;
+END_RCPP
+}
 // mgcvst_nb_null_batch_cpp
 Rcpp::List mgcvst_nb_null_batch_cpp(const Eigen::MappedSparseMatrix<double>& Yt, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> offset, const Rcpp::LogicalVector poisson, double alpha_max, double alpha_fixed, double tol, int maxit_outer, int maxit_inner, double alpha_min, double step_bound, double step_fallback, int maxit_halving, double eta_max, double rank_tol, int threads);
 RcppExport SEXP _spdeST_mgcvst_nb_null_batch_cpp(SEXP YtSEXP, SEXP XSEXP, SEXP offsetSEXP, SEXP poissonSEXP, SEXP alpha_maxSEXP, SEXP alpha_fixedSEXP, SEXP tolSEXP, SEXP maxit_outerSEXP, SEXP maxit_innerSEXP, SEXP alpha_minSEXP, SEXP step_boundSEXP, SEXP step_fallbackSEXP, SEXP maxit_halvingSEXP, SEXP eta_maxSEXP, SEXP rank_tolSEXP, SEXP threadsSEXP) {
@@ -493,6 +506,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_spdeST_mgcvst_cluster_exclude_cpp", (DL_FUNC) &_spdeST_mgcvst_cluster_exclude_cpp, 10},
     {"_spdeST_mgcvst_compact_units_cpp", (DL_FUNC) &_spdeST_mgcvst_compact_units_cpp, 15},
     {"_spdeST_mgcvst_memory_status_cpp", (DL_FUNC) &_spdeST_mgcvst_memory_status_cpp, 0},
+    {"_spdeST_mgcvst_module_eigengenes_cpp", (DL_FUNC) &_spdeST_mgcvst_module_eigengenes_cpp, 3},
     {"_spdeST_mgcvst_nb_null_batch_cpp", (DL_FUNC) &_spdeST_mgcvst_nb_null_batch_cpp, 16},
     {"_spdeST_mgcvst_pca_gram_cpp", (DL_FUNC) &_spdeST_mgcvst_pca_gram_cpp, 4},
     {"_spdeST_mgcvst_pca_basis_cpp", (DL_FUNC) &_spdeST_mgcvst_pca_basis_cpp, 5},

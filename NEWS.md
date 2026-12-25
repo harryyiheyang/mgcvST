@@ -1,3 +1,11 @@
+# spdeST 0.0.1.9086
+
+* `spdeST.wgcna()` follows the WGCNA guidance: power 12 for the signed network,
+  `deepSplit = 2`, minimum module size 20, and modules with close eigengenes
+  are merged (`mergeCutHeight = 0.15`). The correlation of two eigengenes is
+  computed from the similarity matrix, which gives the value of
+  `WGCNA::mergeCloseModules()` when the similarity is a sample correlation.
+
 # spdeST 0.0.1.9085
 
 * New `spdeST.clustertest()` tests clusters of features against single

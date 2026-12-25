@@ -18,8 +18,11 @@ or a named list of such vectors. Each block must contain at least two distinct
 genes. A vector defines the block named \code{selected}. Gene order is preserved.}
 
 \item{wgcna.para}{\code{NULL}, an empty list, or named partial overrides of:
-\code{networkType = "signed"}, \code{power = 6}, \code{TOMType = "signed"},
-\code{hclustMethod = "average"}, \code{minClusterSize = 20L}, \code{deepSplit = 1L}.
+\code{networkType = "signed"}, \code{power = 12}, \code{TOMType = "signed"},
+\code{hclustMethod = "average"}, \code{minClusterSize = 20L}, \code{deepSplit = 2L},
+\code{mergeCutHeight = 0.15}. The power is the value that the WGCNA guidance
+gives for signed networks; the last three are the defaults of
+\code{WGCNA::blockwiseModules()}.
 Unspecified settings keep these defaults; unknown names are errors.
 Blocks smaller than \code{minClusterSize} retain their matrices and receive
 grey (zero) labels, without changing the requested module size.}
@@ -41,7 +44,10 @@ fields, \code{U / t1} times the root of the product of the two field
 variances, with the variances on the diagonal), \code{variance_at_floor} (the
 genes whose spatial fit ended on the lower limit of the variance: their
 correlations are computed at that limit and are not estimates),
-adjacency, TOM, tree, labels, modules and status),
+adjacency, TOM, tree, \code{unmerged} (the labels of the tree cut), \code{labels}
+(after merging, numbered by decreasing size), \code{eigengene_correlation}
+(of the merged modules), \code{kME} (the correlation of a gene with the
+eigengene of its module), modules and status),
 \code{settings}, and \code{timing}.
 A zero module label means unassigned (grey). Module labels are local to
 each input block. No biological annotations are inferred automatically.
@@ -60,6 +66,16 @@ the number of these pairs is returned. The function then runs
 \code{WGCNA::adjacency.fromSimilarity()}, \code{WGCNA::TOMsimilarity()},
 \code{fastcluster::hclust()}, \code{dynamicTreeCut::cutreeDynamic()} and
 \code{WGCNA::labels2colors()}. Blocks are selected explicitly.
+}
+\details{
+Modules with close eigengenes are merged as in
+\code{WGCNA::mergeCloseModules()}: average linkage of one minus the correlation
+of the eigengenes, cut at \code{mergeCutHeight} and repeated until no modules
+merge. The eigengene of a module is the first principal component of its
+standardized features, so the correlation of two eigengenes is
+\verb{v_k' R_km v_m / sqrt(l_k l_m)}, with \code{R} the similarity matrix and \code{l_k},
+\code{v_k} the largest eigenvalue and its eigenvector of the block of module \code{k};
+it is computed from the similarity alone.
 }
 \examples{
 \dontrun{
