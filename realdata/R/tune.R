@@ -4,7 +4,8 @@
 #              smallest power with a fit R^2 of at least FIT and a negative slope. No such power: the 12 of the guidance.
 #   settings   from the chosen power and the defaults, one setting at a time; every power of GRID$power as well
 # Writes <root>/tune/<data>_<branch>/ (overwriting): module-genes.csv (the modules at the chosen power), power.csv,
-# settings.csv. Usage: Rscript --vanilla R/tune.R <root> <magic3d|visium_b>
+# settings.csv. A power given as the third argument is used in place of the criterion.
+# Usage: Rscript --vanilla R/tune.R <root> <magic3d|visium_b> [power]
 args <- commandArgs(trailingOnly = TRUE)
 root <- normalizePath(args[1L], mustWork = TRUE); data <- match.arg(args[2L], c("magic3d", "visium_b"))
 source(file.path(root, "R", "common.R")); rd_load(); options(width = 250)
@@ -27,10 +28,10 @@ fit <- function(k) { sink(nullfile()); on.exit(sink())
   z <- WGCNA::pickSoftThreshold.fromSimilarity((1 + S[k, k]) / 2, RsquaredCut = FIT, powerVector = POWERS)$fitIndices
   data.frame(power = z$Power, fit = z$SFT.R.sq, slope = z$slope, truncated = z$truncated.R.sq, k_mean = z$mean.k., k_median = z$median.k., k_max = z$max.k.) }
 P <- fit(linked); ok <- which(P$fit >= FIT & P$slope < 0)
-chosen <- if (length(ok)) P$power[ok[1L]] else 12
+chosen <- if (length(ok)) P$power[ok[1L]] else 12; given <- length(args) > 2L; if (given) chosen <- as.numeric(args[3L])
 cat("\nScale-free fit, genes with a discovered pair\n"); print(round(P, 3), row.names = FALSE)
 if (!all(linked)) { A <- fit(rep(TRUE, n)); cat("\nScale-free fit, all genes\n"); print(round(A, 3), row.names = FALSE) }
-cat(sprintf("\nChosen power: %g (%s)\n", chosen, if (length(ok)) sprintf("the smallest with R^2 >= %.1f and a negative slope", FIT) else "no power reaches the criterion"))
+cat(sprintf("\nChosen power: %g (%s)\n", chosen, if (given) "given" else if (length(ok)) sprintf("the smallest with R^2 >= %.1f and a negative slope", FIT) else "no power reaches the criterion"))
 
 # ---- modules ---------------------------------------------------------------------------------------------------
 para <- spdeST:::.mgcvst_wgcna_parameters(NULL)
