@@ -12,4 +12,4 @@ export TMPDIR="$(mktemp -d "${TMPDIR:-/tmp}/realdata-XXXXXX")"
 trap 'rm -rf "$TMPDIR"' EXIT
 Rscript --vanilla R/tune.R "$PWD" "$1" ${3:+"$3"}
 case "$1" in magic3d) b=with_celltype ;; visium_b) b=celltype ;; esac
-python3 enrich.py "tune/$1_$b" "$2"
+python3 enrich.py "tune/$1_$b${3:+_power$3}" "$2"

@@ -4,7 +4,7 @@
 #              smallest power with a fit R^2 of at least FIT and a negative slope. No such power: the 12 of the guidance.
 #   settings   from the chosen power and the defaults, one setting at a time; every power of GRID$power as well
 # Writes <root>/tune/<data>_<branch>/ (overwriting): module-genes.csv (the modules at the chosen power), power.csv,
-# settings.csv. A power given as the third argument is used in place of the criterion.
+# settings.csv. A power given as the third argument is used in place of the criterion; the folder is then <data>_<branch>_power<power>.
 # Usage: Rscript --vanilla R/tune.R <root> <magic3d|visium_b> [power]
 args <- commandArgs(trailingOnly = TRUE)
 root <- normalizePath(args[1L], mustWork = TRUE); data <- match.arg(args[2L], c("magic3d", "visium_b"))
@@ -12,7 +12,7 @@ source(file.path(root, "R", "common.R")); rd_load(); options(width = 250)
 FIT <- 0.8; POWERS <- c(1:10, seq(12L, 30L, 2L))
 GRID <- list(power = c(6, 8, 10, 12, 14, 16, 18, 20, 24, 30), deepSplit = 0:4, minClusterSize = c(10L, 15L, 20L, 30L, 50L), mergeCutHeight = c(0, 0.1, 0.15, 0.2, 0.25))
 name <- paste0(data, "_", c(magic3d = "with_celltype", visium_b = "celltype")[[data]])
-ours <- file.path(root, "out", name); out <- file.path(root, "tune", name)
+ours <- file.path(root, "out", name); out <- file.path(root, "tune", paste0(name, if (length(args) > 2L) paste0("_power", args[3L])))
 feat <- read.csv(file.path(ours, "features.csv"), stringsAsFactors = FALSE)
 disc <- as.data.frame(arrow::read_parquet(file.path(ours, "discoveries.parquet"), col_select = c("i", "j", "score", "t1")))
 G <- read.csv(file.path(ours, "module-genes.csv"), stringsAsFactors = FALSE)
