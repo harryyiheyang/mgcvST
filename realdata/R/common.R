@@ -1,7 +1,7 @@
 # Real-data runs of spdeST: shared settings and helpers. Thread counts come only from CONFIG.sh.
 RD_VERSION <- "0.0.1.9086"
 RD_Q <- 0.05
-RD_ADJUST <- c(visium_b = "BH", mux = "BY", magic3d = "BY")   # selection of the genes and of the pairs
+RD_ADJUST_GENES <- c(visium_b = "BH", mux = "BY", magic3d = "BY")   # selection of the genes; the pairs use BY
 RD_KAPPA_UNIT <- 0.1
 RD_CHUNK_SIZE <- 25L
 RD_PCA_RANK <- 100L

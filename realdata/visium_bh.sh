@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Visium-B with cell type, every step at the adjustment of RD_ADJUST (R/common.R): the three stages, the modules, and
-# the modules of the standard route on the same genes. Works in <root>/new/, a root with the same R/ and input/, so
-# that out/ is not touched until the results are checked.
+# Visium-B with cell type, the genes selected by BH and the pairs by BY (RD_ADJUST_GENES in R/common.R): the three
+# stages, the modules, and the modules of the standard route on the same genes. Works in <root>/new/, a root with the
+# same R/ and input/, so that out/ is not touched until the results are checked.
 # THREADS=8 sbatch --partition=smp --cpus-per-task=8 --mem=24G --time=05:00:00 --job-name=visium_bh \
 #        --output=logs/visium_bh.out visium_bh.sh
 #SBATCH --nodes=1
