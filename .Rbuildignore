@@ -3,3 +3,4 @@
 ^.*\.Rcheck$
 ^README\.Rmd$
 ^README_files$
+^realdata$
