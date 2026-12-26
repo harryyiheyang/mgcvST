@@ -52,8 +52,10 @@ q <- scan$diagnostics$marginal_q_value; gene <- id[!is.na(q) & q <= RD_Q & rowSu
 fit <- spdeST.estimate(scan, Y, features = gene, BPPARAM = bp, chunk_size = RD_CHUNK_SIZE)
 gene <- id[spdeST:::.mgcvst_feature_available(fit) & id %in% gene]
 test <- spdeST.test(fit, q.value = RD_Q, adjust = "BY", threads = threads, moments = "exact", keep = "discoveries")
-nb <- unname(spdeST.wgcna(test, indices = gene)$networks$selected$labels); tr <- truth[match(gene, id)]
-d <- test$results; false <- { a <- truth[d$i]; b <- truth[d$j]; near <- (pmin(a, b) == 1L & pmax(a, b) == 2L) | (pmin(a, b) == 3L & pmax(a, b) == 4L); !((a == b & a > 0L) | near) }
+nb <- unname(spdeST.wgcna(test, indices = gene)$networks$selected$labels); tr <- truth[match(gene, id)]; d <- test$results
+# the rule of spdeST 0.0.1.9087: a gene without a discovered pair, or a module below the minimum size without them, is grey
+nb[!gene %in% id[c(d$i, d$j)]] <- 0L; k <- table(nb[nb > 0L]); nb[nb %in% as.integer(names(k)[k < 20L])] <- 0L; nb <- match(nb, sort(unique(nb[nb > 0L])), nomatch = 0L)
+false <- { a <- truth[d$i]; b <- truth[d$j]; near <- (pmin(a, b) == 1L & pmax(a, b) == 2L) | (pmin(a, b) == 3L & pmax(a, b) == 4L); !((a == b & a > 0L) | near) }
 
 # ---- SCT route ------------------------------------------------------------------------------------------------------
 attr <- data.frame(umi = 10^depth, log_umi = depth, row.names = colnames(Y)); set.seed(20261123L)

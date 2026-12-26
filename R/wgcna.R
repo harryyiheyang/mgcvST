@@ -130,6 +130,19 @@
   }))
 }
 
+# Labels of the tree cut without the features that no discovered pair supports:
+# the tree cut also groups features of similarity 0 with every other, because
+# their dissimilarities are equal. Such a feature is unassigned, and so is a
+# module that keeps fewer than `size` features.
+.mgcvst_wgcna_supported <- function(labels, linked, size) {
+  labels[!linked] <- 0L
+  n <- table(labels[labels > 0L])
+  labels[labels %in% as.integer(names(n)[n < size])] <- 0L
+  kept <- sort(unique(labels[labels > 0L]))
+  labels[] <- match(labels, kept, nomatch = 0L)
+  labels
+}
+
 # Correlation, adjacency, TOM, tree and module labels for every requested block.
 .mgcvst_wgcna_networks <- function(pairs, features, blocks, ids, para, verbose) {
   networks <- modules <- vector("list", length(blocks))
@@ -158,6 +171,9 @@
         minClusterSize = para$minClusterSize, deepSplit = para$deepSplit,
         verbose = 0))
     names(labels) <- id
+    inside <- position[pairs$i] > 0L & position[pairs$j] > 0L
+    linked <- tabulate(position[c(pairs$i[inside], pairs$j[inside])], length(id)) > 0L
+    labels <- .mgcvst_wgcna_supported(labels, linked, para$minClusterSize)
     unmerged <- labels
     merge <- .mgcvst_wgcna_merge(z$similarity, labels, para$mergeCutHeight)
     labels <- merge$labels
@@ -200,6 +216,11 @@
 #' `WGCNA::adjacency.fromSimilarity()`, `WGCNA::TOMsimilarity()`,
 #' `fastcluster::hclust()`, `dynamicTreeCut::cutreeDynamic()` and
 #' `WGCNA::labels2colors()`. Blocks are selected explicitly.
+#'
+#' A gene without any discovered pair in its block has no evidence for a module
+#' and is unassigned (grey), and so are the genes of a module that keeps fewer
+#' than `minClusterSize` genes: the tree cut alone also groups genes whose
+#' similarity is 0 with every other gene.
 #'
 #' Modules with close eigengenes are merged as in
 #' `WGCNA::mergeCloseModules()`: average linkage of one minus the correlation

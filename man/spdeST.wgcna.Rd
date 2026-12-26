@@ -68,6 +68,11 @@ the number of these pairs is returned. The function then runs
 \code{WGCNA::labels2colors()}. Blocks are selected explicitly.
 }
 \details{
+A gene without any discovered pair in its block has no evidence for a module
+and is unassigned (grey), and so are the genes of a module that keeps fewer
+than \code{minClusterSize} genes: the tree cut alone also groups genes whose
+similarity is 0 with every other gene.
+
 Modules with close eigengenes are merged as in
 \code{WGCNA::mergeCloseModules()}: average linkage of one minus the correlation
 of the eigengenes, cut at \code{mergeCutHeight} and repeated until no modules

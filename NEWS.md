@@ -1,3 +1,10 @@
+# spdeST 0.0.1.9087
+
+* `spdeST.wgcna()`: a gene without any discovered pair in its block is
+  unassigned (grey), and a module that keeps fewer than `minClusterSize` genes
+  is dropped. The tree cut alone put genes whose similarity is 0 with every
+  other gene into modules when a block had almost no discovered pair.
+
 # spdeST 0.0.1.9086
 
 * `spdeST.wgcna()` follows the WGCNA guidance: power 12 for the signed network,
