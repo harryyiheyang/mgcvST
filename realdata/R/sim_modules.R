@@ -3,17 +3,22 @@
 # spatial pattern of its own; the fields are drawn new, with a known correlation between genes.
 #   null      the fields of all genes are independent: no module exists
 #   modules   SIZES genes in 8 modules (correlation W of the fields within a module; RHO between modules 1-2 and 3-4,
-#             0 between the others), all other genes independent
+#             0 between the others) on genes drawn at random, all other genes independent
+#   expressed the same modules on genes with a mean count of at least EXPRESSED, as the ribosomal, mitochondrial and
+#             muscle genes of the real data; the other genes at random
+# FIELD (environment, default 1) multiplies the SD of every field. At 1 the correlations of the SCT residuals spread
+# wider than in the real data (1% and 99% quantiles printed; real -0.086 and 0.099); a smaller value is a milder case.
 # Both routes use the same genes (stage 1, BH) and the steps and defaults of spdeST.wgcna().
 #   NB    spdeST.scan, estimate, test over all pairs (BY), similarity U / t1 of a discovered pair
 #   SCT   sctransform::vst with the depth of the real spots, Pearson residuals, cell type means removed, correlation
-# Writes one line per route to <root>/sim/modules_<scenario>_<rep>_<genes>.csv.
-# Usage: Rscript --vanilla R/sim_modules.R <root> <null|modules> <rep> <genes> <threads>
+# Writes one line per route to <root>/sim/modules_<scenario>_<rep>_<genes>_<FIELD>.csv.
+# Usage: Rscript --vanilla R/sim_modules.R <root> <null|modules|expressed> <rep> <genes> <threads>
 args <- commandArgs(trailingOnly = TRUE)
-root <- normalizePath(args[1L], mustWork = TRUE); scenario <- match.arg(args[2L], c("null", "modules"))
+root <- normalizePath(args[1L], mustWork = TRUE); scenario <- match.arg(args[2L], c("null", "modules", "expressed"))
 rep <- as.integer(args[3L]); p <- as.integer(args[4L]); threads <- as.integer(args[5L])
 source(file.path(root, "R", "common.R")); source(file.path(root, "R", "data.R")); rd_load(); options(width = 220)
-SIZES <- c(100L, 80L, 60L, 60L, 40L, 40L, 30L, 30L); W <- 0.85; RHO <- 0.5; MAX_COEF <- 5; SEED <- 20261226L
+SIZES <- c(100L, 80L, 60L, 60L, 40L, 40L, 30L, 30L); W <- 0.85; RHO <- 0.5; MAX_COEF <- 5; SEED <- 20261226L; EXPRESSED <- 1
+FIELD <- as.numeric(Sys.getenv("FIELD", "1")); stopifnot(is.finite(FIELD), FIELD > 0)
 
 # ---- real genes and geometry -----------------------------------------------------------------------------------
 I <- load_visium_b(root, "celltype", 0L); model <- I$model; depth <- log10(colSums(I$Y))
@@ -25,16 +30,18 @@ n <- nrow(X); m <- ncol(A); V <- as.matrix(solve(Q)); h <- V %*% g; V <- V - tcr
 e <- eigen((V + t(V)) / 2, symmetric = TRUE)
 AH <- as.matrix(A %*% (e$vectors[, seq_len(m - 1L)] %*% diag(sqrt(pmax(e$values[seq_len(m - 1L)], 0)))))
 v0 <- mean(rowSums(AH^2)); AH <- AH / sqrt(v0)
-C <- fit$nuisance_coefficients; size <- fit$diagnostics$spatial_size; sdv <- sqrt(feat$variance * v0); rm(fit)
+C <- fit$nuisance_coefficients; size <- fit$diagnostics$spatial_size; sdv <- FIELD * sqrt(feat$variance * v0); rm(fit)
 if (nrow(C) != ncol(X) || nrow(feat) != ncol(C)) stop("The fit does not match the model.")
 use <- which(feat$spatial_available & is.finite(sdv) & colSums(!is.finite(C)) == 0L & !is.na(size))
-set.seed(SEED + 1000L * rep + (scenario == "modules")); real <- sample(use, p); id <- sprintf("g%05d", seq_len(p))
-cat(sprintf("%s, replicate %d: %d of %d usable genes; SD of the fields 5/50/95%%: %s\n", scenario, rep, p, length(use), paste(round(stats::quantile(sdv[real], c(.05, .5, .95)), 2), collapse = " ")))
+set.seed(SEED + 1000L * rep + match(scenario, c("null", "modules", "expressed")) - 1L); real <- sample(use, p)
+sizes <- if (p >= 2000L) SIZES else pmax(3L, SIZES * p %/% 2000L)
+if (scenario == "expressed") { top <- sample(use[feat$mean_count[use] >= EXPRESSED], sum(sizes)); real <- c(top, sample(setdiff(use, top), p - length(top))) }
+ id <- sprintf("g%05d", seq_len(p))
+cat(sprintf("%s, field x %g, replicate %d: %d of %d usable genes; SD of the fields 5/50/95%%: %s\n", scenario, FIELD, rep, p, length(use), paste(round(stats::quantile(sdv[real], c(.05, .5, .95)), 2), collapse = " ")))
 
 # ---- fields and counts -------------------------------------------------------------------------------------------
 truth <- integer(p); E <- matrix(stats::rnorm((m - 1L) * p), m - 1L, p)
-if (scenario == "modules") {
-  sizes <- if (p >= 2000L) SIZES else pmax(3L, SIZES * p %/% 2000L)
+if (scenario != "null") {
   truth[seq_len(sum(sizes))] <- base::rep(seq_along(sizes), sizes)
   M <- matrix(stats::rnorm((m - 1L) * length(sizes)), m - 1L); for (k in c(2L, 4L)) M[, k] <- RHO * M[, k - 1L] + sqrt(1 - RHO^2) * M[, k]
   k <- which(truth > 0L); E[, k] <- sqrt(W) * M[, truth[k]] + sqrt(1 - W) * E[, k]
@@ -71,11 +78,11 @@ sct <- unname(spdeST:::.mgcvst_wgcna_merge(R, l, para$mergeCutHeight)$labels)
 # ---- result -----------------------------------------------------------------------------------------------------------
 two <- function(k) k * (k - 1) / 2
 line <- function(route, l) { t <- table(factor(tr, 0:8), l); on <- t[, colnames(t) != "0", drop = FALSE]; pairs <- sum(two(colSums(on))); right <- sum(two(on[-1L, , drop = FALSE]))
-  data.frame(scenario, rep, route, genes = length(l), modules = max(l), in_modules = sum(l > 0L), lone_genes = sum(tr == 0L), lone_in_modules = sum(l > 0L & tr == 0L),
+  data.frame(scenario, field = FIELD, rep, route, genes = length(l), modules = max(l), in_modules = sum(l > 0L), lone_genes = sum(tr == 0L), lone_in_modules = sum(l > 0L & tr == 0L),
     module_genes = sum(tr > 0L), module_genes_found = sum(l > 0L & tr > 0L), pairs_right = right / pairs, pairs_found = right / sum(two(table(tr[tr > 0L]))), ari = WGCNA::randIndex(table(tr, l))) }
 O <- rbind(line("NB", nb), line("SCT", sct)); print(O, row.names = FALSE)
 cat(sprintf("NB pairs discovered by BY: %d, between genes without a correlation: %d\n", nrow(d), sum(false)))
 r <- R[upper.tri(R)]; cat(sprintf("SCT correlation of all pairs 1/50/99%%: %s; largest %.2f\n", paste(round(stats::quantile(r, c(.01, .5, .99)), 3), collapse = " "), max(r)))
 cat("Modules found (columns) against the true modules (rows, 0 = no module)\nNB\n"); print(table(tr, nb)); cat("SCT\n"); print(table(tr, sct))
-dir.create(file.path(root, "sim"), showWarnings = FALSE); write.csv(O, file.path(root, "sim", sprintf("modules_%s_%d_%d.csv", scenario, rep, p)), row.names = FALSE)
+dir.create(file.path(root, "sim"), showWarnings = FALSE); write.csv(O, file.path(root, "sim", sprintf("modules_%s_%d_%d_%g.csv", scenario, rep, p, FIELD)), row.names = FALSE)
 log_msg("Done.")
