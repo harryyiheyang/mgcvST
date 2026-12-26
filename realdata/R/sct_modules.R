@@ -1,14 +1,16 @@
 # One data set: gene modules of the standard route, the Pearson correlation of SCTransform residuals, next to the
 # modules of the NB route (out/<data>_<branch>/module-genes.csv).
 #   residuals  sctransform::vst() on the counts of all input genes (log10 total UMI), Pearson residuals clipped at
-#              sqrt(n), the cell type removed by regression on the factor (its group means), standardized by gene
+#              sqrt(n), the cell type removed by regression on the factor (its group means), standardized by gene;
+#              with `coordinates` the regression also holds the coordinates (x, y; in 3D x, y, z), linear
 #   genes      same: the fitted genes of the NB route; hvg: the N_VAR genes of largest residual variance
 #   modules    the steps and the defaults of spdeST.wgcna(), with the Pearson correlation of every pair as similarity
-# Writes <root>/out/<data>_<branch>_sct_<same|hvg>/ (overwriting): module-genes.csv; prints the modules and the
-# overlap of the modules of the two routes. Usage: Rscript --vanilla R/sct_modules.R <root> <magic3d|visium_b>
+# Writes <root>/out/<data>_<branch>_sct_<same|hvg>/, with `coordinates` _sctxyz_ for _sct_ (overwriting): module-genes.csv; prints the modules and the
+# overlap of the modules of the two routes. Usage: Rscript --vanilla R/sct_modules.R <root> <magic3d|visium_b> [coordinates]
 args <- commandArgs(trailingOnly = TRUE)
 root <- normalizePath(args[1L], mustWork = TRUE)
 data <- match.arg(args[2L], c("magic3d", "visium_b"))
+xyz <- length(args) > 2L; if (xyz) match.arg(args[3L], "coordinates")
 source(file.path(root, "R", "common.R")); rd_load()
 N_VAR <- 3000L; N_FIT <- 2000L; MIN_CELLS <- 5L; SEED <- 20261123L; BLOCK <- 500L; DETECT <- 0.995
 branch <- c(magic3d = "with_celltype", visium_b = "celltype")[[data]]
@@ -20,14 +22,16 @@ if (data == "magic3d") {
   dir <- normalizePath(Sys.getenv("MAGIC_DATA"), mustWork = TRUE)
   genes <- read.csv(file.path(dir, "genes.csv"), stringsAsFactors = FALSE, check.names = FALSE)
   geo <- readRDS(file.path(dir, "geometry.rds")); point <- as.character(geo$data$point_id)
-  celltype <- factor(geo$data$celltype, levels = geo$celltype_levels); rm(geo)
+  celltype <- factor(geo$data$celltype, levels = geo$celltype_levels)
+  P <- as.matrix(geo$data[, c("x_mm", "y_mm", "z_mm")]); rm(geo)
   C <- methods::as(Matrix::readMM(gzfile(file.path(dir, "counts.mtx.gz"))), "CsparseMatrix")
   id <- as.character(genes[[1L]]); symbol <- if ("symbol" %in% names(genes)) genes$symbol else id
 } else {
   x <- readRDS(file.path(root, "input", "visium_b_inputs.rds"))
   C <- methods::as(methods::as(as.matrix(x$Y), "sparseMatrix"), "CsparseMatrix")
   id <- as.character(x$feature_id); symbol <- as.character(x$gene)
-  celltype <- factor(x$D$cell_type); point <- as.character(seq_len(ncol(C))); rm(x)
+  celltype <- factor(x$D$cell_type); point <- as.character(seq_len(ncol(C)))
+  P <- as.matrix(x$D[, c("x", "y")]); rm(x)
 }
 if (!identical(dim(C), c(length(id), length(point))) || length(celltype) != ncol(C) || anyNA(celltype))
   stop("The counts, genes and observations do not match.")
@@ -46,16 +50,19 @@ rv <- vst$gene_attr[rownames(vst$y), "residual_variance"]
 sets <- list(same = same, hvg = rownames(vst$y)[utils::head(order(-rv), N_VAR)])
 used <- union(sets$same, sets$hvg); Y <- vst$y; rm(vst, C); invisible(gc())
 Z <- matrix(0, n, length(used)); size <- as.numeric(table(celltype)); g <- as.integer(celltype); b <- sqrt(n)
+centre <- function(E) E - (rowsum(E, g, reorder = TRUE) / size)[g, , drop = FALSE]
+if (nrow(P) != n || anyNA(P)) stop("The coordinates do not match the observations.")
+W <- qr.Q(qr(scale(centre(unname(P)))))   # the coordinates given the cell type
 for (k in split(seq_along(used), (seq_along(used) - 1L) %/% BLOCK)) {
   E <- t(Y[used[k], , drop = FALSE]); E[E > b] <- b; E[E < -b] <- -b
-  E <- E - (rowsum(E, g, reorder = TRUE) / size)[g, , drop = FALSE]
+  E <- centre(E); if (xyz) E <- E - W %*% crossprod(W, E)
   Z[, k] <- sweep(E, 2L, sqrt(colSums(E^2)), "/")
 }
 rm(Y, E); invisible(gc())
 if (any(!is.finite(Z[1L, ]))) stop("A gene has no variance.")
 R <- crossprod(Z); rm(Z); invisible(gc()); R[R > 1] <- 1; R[R < -1] <- -1; diag(R) <- 1
 dimnames(R) <- list(used, used)
-log_msg(data, ": ", n, " observations; ", length(sets$same), " genes of the NB route, ", length(sets$hvg), " of largest residual variance, ",
+log_msg(data, ": residuals without the cell type", if (xyz) paste(" and", paste(colnames(P), collapse = ", ")), "; ", n, " observations; ", length(sets$same), " genes of the NB route, ", length(sets$hvg), " of largest residual variance, ",
         length(intersect(sets$same, sets$hvg)), " in common.")
 
 # ---- modules -------------------------------------------------------------------------------------------------
@@ -77,7 +84,7 @@ network <- function(S) {
 nb <- stats::setNames(G0$module, own); sym <- stats::setNames(symbol, id)
 for (s in names(sets)) {
   i <- sets[[s]]; S <- R[i, i]; N <- network(S); l <- unname(N$labels)
-  out <- file.path(root, "out", paste0(data, "_", branch, "_sct_", s)); unlink(out, recursive = TRUE); dir.create(out)
+  out <- file.path(root, "out", paste0(data, "_", branch, if (xyz) "_sctxyz_" else "_sct_", s)); unlink(out, recursive = TRUE); dir.create(out)
   T <- data.frame(feature_id = i, ensembl = sub("\\.[0-9]+$", "", i), symbol = unname(sym[i]), module = l, kWithin = N$kWithin,
                   kME = N$kME, module_unmerged = unname(N$unmerged), nb_module = unname(nb[i]), stringsAsFactors = FALSE)
   write.csv(T[order(T$module, -T$kWithin), ], file.path(out, "module-genes.csv"), row.names = FALSE)
