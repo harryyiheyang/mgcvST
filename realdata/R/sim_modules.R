@@ -39,8 +39,8 @@ if (scenario == "modules") {
   M <- matrix(stats::rnorm((m - 1L) * length(sizes)), m - 1L); for (k in c(2L, 4L)) M[, k] <- RHO * M[, k - 1L] + sqrt(1 - RHO^2) * M[, k]
   k <- which(truth > 0L); E[, k] <- sqrt(W) * M[, truth[k]] + sqrt(1 - W) * E[, k]
 }
-B <- pmax(-MAX_COEF, pmin(MAX_COEF, C[-1L, real, drop = FALSE]))
-eta <- model$offset + X[, -1L, drop = FALSE] %*% B + sweep(AH %*% E, 2L, sdv[real], "*")
+B <- pmin(pmax(as.matrix(C[-1L, real, drop = FALSE]), -MAX_COEF), MAX_COEF)
+eta <- model$offset + as.matrix(X[, -1L, drop = FALSE] %*% B) + sweep(AH %*% E, 2L, sdv[real], "*")
 eta <- sweep(eta, 2L, log(feat$mean_count[real]) - log(colMeans(exp(eta))), "+")
 Y <- t(matrix(stats::rnbinom(n * p, mu = exp(eta), size = base::rep(size[real], each = n)), n, p)); storage.mode(Y) <- "double"
 if (anyNA(Y)) stop("A count is missing."); rownames(Y) <- id; colnames(Y) <- paste0("s", seq_len(n)); rm(eta, E)
