@@ -37,7 +37,7 @@ namespace {
 
 typedef Eigen::MatrixXd Mat;
 typedef Eigen::VectorXd Vec;
-typedef Eigen::MappedSparseMatrix<double> MSpMat;
+typedef Eigen::Map<Eigen::SparseMatrix<double> > MSpMat;
 using namespace mgcvst_nb;
 
 struct NullFit {
@@ -157,7 +157,7 @@ void alpha_derivatives(const Vec& mu, const Vec& y,
 // >= 1 / alpha_max); alpha_fixed >= 0 fixes it instead.
 // [[Rcpp::export]]
 Rcpp::List mgcvst_nb_null_batch_cpp(
-    const Eigen::MappedSparseMatrix<double>& Yt,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Yt,
     const Eigen::Map<Eigen::MatrixXd> X,
     const Eigen::Map<Eigen::MatrixXd> offset,
     const Rcpp::LogicalVector poisson,

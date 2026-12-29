@@ -1,6 +1,7 @@
 // Run-time choice of the SIMD kernels in la_kernel.cpp (the dense products and
-// symmetric eigenvalue problems of the pair tests; compiled for generic,
-// AVX2+FMA and AVX-512 by src/Makevars). la() returns the best table the CPU
+// symmetric eigenvalue problems of the pair tests, and the sparse Cholesky
+// factorization of the spatial fits; compiled for generic, AVX2+FMA and AVX-512
+// by src/Makevars). la() returns the best table the CPU
 // supports, chosen once per process; the environment variable
 // SPDEST_SIMD=avx512|avx2|generic caps the choice. The generic copy is compiled
 // with the package's ordinary flags. This is the package's only SIMD dispatch.
@@ -11,6 +12,25 @@
 #include <string>
 
 namespace mgcvst {
+
+// A supernodal sparse Cholesky factor (sparse_chol.h builds it). Supernode s
+// holds columns first[s] .. first[s + 1] - 1; its rows are
+// rows[rowptr[s]] .. rows[rowptr[s + 1] - 1] (its own columns first) and its
+// dense column-major panel starts at panel[s]. Rows from .. to - 1 of s are
+// columns of a supernode to its right: the update they give goes to the rows
+// place[] of that panel. order[i]: position of variable i in the factor.
+struct CholTarget { int supernode, from, to; long place; };
+struct CholView {
+  int size, supernodes, below;  // below: most rows under the diagonal block
+  const int* first;
+  const long* rowptr;
+  const int* rows;
+  const long* panel;
+  const int* target_ptr;
+  const CholTarget* target;
+  const int* place;
+  const int* order;
+};
 
 struct LaFns {
   // Work space of one thread: q x q matrices for the trace moments when
@@ -28,8 +48,10 @@ struct LaFns {
   // the eigenvalues of the Gram matrix. 0 done, 1 non-finite product, 2 the
   // eigenvalue solver failed.
   int (*spectrum_tn)(void* work, const double* Gl, const double* Gr, int q, double* sv);
-  // The same for Ri Rj', Ri and Rj k x k.
-  int (*spectrum_nt)(void* work, const double* Ri, const double* Rj, double* sv);
+  // The same for n products Ri[t] Rj[t]', k x k each: sv is k x n, status one
+  // value per product. The result of a product does not depend on the others.
+  void (*spectra_nt)(void* work, int n, const double* const* Ri, const double* const* Rj,
+                     double* sv, int* status);
   // Out (M x N) = A (M x K) B (K x N), column-major doubles, one serial call.
   void (*dgemm_nn)(const double* A, int M, int K, const double* B, int N, double* Out);
   // Out (M x N) = A' B, A K x M and B K x N, column-major floats, one serial call.
@@ -45,6 +67,18 @@ struct LaFns {
   int (*score_state)(const double* T0, int n, int q, const double* variance,
                      const double* error, double scale, const double* X, int p,
                      const double* Vp, double* a, double* H);
+  // S = P' L L' P in place in the panels, and log|S|. 0 done, 1 not positive
+  // definite.
+  int (*chol_factor)(const CholView* f, double* value, double* logdet);
+  // X (m x nrhs) = S^{-1} X.
+  void (*chol_solve)(const CholView* f, const double* value, double* X, int nrhs);
+  // Reduced curvature of one feature (la_chol.h).
+  void (*curvature)(const CholView* f, const double* value, const int* Kp, const int* Ki,
+                    const double* Kx, const double* Ct, int r, const double* h, double hden,
+                    const double* U, int p, const double* Vp, double tau, double* out);
+  // B = A' W X and the lower triangle of G = X' W X (la_chol.h).
+  void (*weighted_cross)(const int* Ap, const int* Ai, const double* Ax, const double* Xt,
+                         const double* w, int n, int m, int p, double* B, double* G);
   const char* isa;
 };
 
@@ -73,6 +107,10 @@ inline const LaFns& pick_la() {
   return mgcvst_la_generic;
 }
 inline const LaFns& la() { static const LaFns& t = pick_la(); return t; }
+
+// Products handed to spectra_nt at a time: a multiple of the lanes of every
+// instruction set.
+constexpr int kSpectraBatch = 8;
 
 // Work space of one thread, released with the thread's block.
 struct LaWork {

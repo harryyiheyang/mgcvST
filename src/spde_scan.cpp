@@ -79,10 +79,10 @@ struct ScanResult {
 // reported as an error and skipped.
 // [[Rcpp::export]]
 Rcpp::List mgcvst_spde_score_cpp(
-    const Eigen::MappedSparseMatrix<double>& A_map,
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::MatrixXd> X,
-    const Eigen::MappedSparseMatrix<double>& Yt,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Yt,
     const Eigen::Map<Eigen::MatrixXd> offset,
     const Eigen::Map<Eigen::MatrixXd> beta,
     const Eigen::Map<Eigen::VectorXd> alpha,
@@ -134,7 +134,7 @@ Rcpp::List mgcvst_spde_score_cpp(
       const Vec off = offset.cols() == 1 ? Vec(offset.col(0)) : Vec(offset.col(f));
       const Vec mu = (Xd * beta.col(f) + off).array().exp();
       Vec y = Vec::Zero(n);
-      for (Eigen::MappedSparseMatrix<double>::InnerIterator it(Yt, f); it; ++it) {
+      for (Eigen::Map<Eigen::SparseMatrix<double> >::InnerIterator it(Yt, f); it; ++it) {
         y[it.row()] = it.value();
       }
       Vec W(n), Wr(n);

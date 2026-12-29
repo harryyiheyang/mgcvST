@@ -1,3 +1,14 @@
+# spdeST 0.0.1.9088
+
+* The package compiles with RcppEigen 0.5 (Eigen 5), which removed
+  `MappedSparseMatrix`, and with the earlier versions.
+* New calculation kernels, compiled for AVX-512, for AVX2 and FMA, and for any
+  other processor; the copy is chosen at run time. A supernodal sparse Cholesky
+  factorization serves `spdeST.estimate()` and the curvature matrices, and the
+  eigenvalues of the pairs are computed for eight pairs at once. The model, the
+  tests and their approximations are unchanged; the estimates agree with the
+  earlier ones within the tolerance of the optimizer.
+
 # spdeST 0.0.1.9087
 
 * `spdeST.wgcna()`: a gene without any discovered pair in its block is

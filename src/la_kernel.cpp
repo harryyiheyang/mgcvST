@@ -25,13 +25,17 @@ namespace {
 
 using MatD = Eigen::MatrixXd;
 using MatF = Eigen::MatrixXf;
+using VecD = Eigen::VectorXd;
 using MapCD = Eigen::Map<const MatD>;
+
+#include "la_spectrum.h"
+#include "la_chol.h"
 
 struct Work {
   int q, k;
-  MatD P1, P2, Ln, Rn, Mk, Gram;
-  Eigen::SelfAdjointEigenSolver<MatD> eig;
-  Work(int q_, int k_, bool moments) : q(q_), k(k_), Mk(k_, k_), Gram(k_, k_), eig(k_) {
+  MatD P1, P2, Ln, Rn, Mk;
+  SpectrumWork spectrum;
+  Work(int q_, int k_, bool moments) : q(q_), k(k_), Mk(k_, k_), spectrum(k_) {
     if (moments) {
       P1.resize(q, q);
       P2.resize(q, q);
@@ -79,36 +83,47 @@ double trace1(const double* Hl, const double* Hr, int q) {
   return 0.5 * (direct + crossed);
 }
 
-// Singular values of Mk as the square roots of the eigenvalues of Mk' Mk
-// (descending). Eigen 3.4.0's BDCSVD gave invalid values on rank-deficient
-// matrices (k = q = 298 on Visium-B). Only the lower triangle of the Gram
-// matrix is formed (a symmetric rank-k update) and read by the solver.
-int gram_values(Work& w, double* sv) {
-  if (!w.Mk.allFinite()) return 1;
-  w.Gram.triangularView<Eigen::Lower>().setZero();
-  w.Gram.selfadjointView<Eigen::Lower>().rankUpdate(w.Mk.transpose());
-  w.eig.compute(w.Gram, Eigen::EigenvaluesOnly);
-  if (w.eig.info() != Eigen::Success) return 2;
+// Singular values (descending) of n k x k products as the square roots of the
+// eigenvalues of their Gram matrices; `product(t, M)` forms the t-th product.
+// Eigen 3.4.0's BDCSVD gave invalid values on rank-deficient matrices
+// (k = q = 298 on Visium-B). status: 0 done, 1 non-finite product, 2 the solver
+// failed. A group of kLane matrices goes through the iteration together; when
+// one of them fails, the others are done again alone.
+template <class Product>
+void singular_values(Work& w, int n, const Product& product, double* sv, int* status) {
   const int k = w.k;
-  for (int i = 0; i < k; ++i) {
-    const double e = w.eig.eigenvalues()[k - 1 - i];
-    sv[i] = e > 0 ? std::sqrt(e) : 0.0;
+  auto gram = [&](int t, MatD& A) {
+    product(t, w.Mk);
+    if (!w.Mk.allFinite()) {
+      status[t] = 1;
+      return;
+    }
+    A.topRows(k).template selfadjointView<Eigen::Lower>().rankUpdate(w.Mk.transpose());
+  };
+  for (int t = 0; t < n; ++t) status[t] = 0;
+  for (int first = 0; first < n; first += kLane) {
+    const int m = n - first < kLane ? n - first : kLane;
+    if (spectra(w.spectrum, m, [&](int t, MatD& A) { gram(first + t, A); }, sv + (long)first * k)) continue;
+    for (int t = first; t < first + m; ++t) {
+      if (!spectra(w.spectrum, 1, [&](int, MatD& A) { gram(t, A); }, sv + (long)t * k) && !status[t]) status[t] = 2;
+    }
   }
-  return 0;
 }
 
 int spectrum_tn(void* work, const double* Gl, const double* Gr, int q, double* sv) {
   Work& w = *static_cast<Work*>(work);
-  MapCD L(Gl, q, w.k), R(Gr, q, w.k);
-  w.Mk.noalias() = L.transpose() * R;
-  return gram_values(w, sv);
+  int status;
+  singular_values(w, 1, [&](int, MatD& M) {
+    M.noalias() = MapCD(Gl, q, w.k).transpose() * MapCD(Gr, q, w.k);
+  }, sv, &status);
+  return status;
 }
 
-int spectrum_nt(void* work, const double* Ri, const double* Rj, double* sv) {
+void spectra_nt(void* work, int n, const double* const* Ri, const double* const* Rj, double* sv, int* status) {
   Work& w = *static_cast<Work*>(work);
-  MapCD Mi(Ri, w.k, w.k), Mj(Rj, w.k, w.k);
-  w.Mk.noalias() = Mi * Mj.transpose();
-  return gram_values(w, sv);
+  singular_values(w, n, [&](int t, MatD& M) {
+    M.noalias() = MapCD(Ri[t], w.k, w.k) * MapCD(Rj[t], w.k, w.k).transpose();
+  }, sv, status);
 }
 
 void dgemm_nn(const double* A, int M, int K, const double* B, int N, double* Out) {
@@ -129,7 +144,6 @@ void sgemm_tn(const float* A, long K, int M, const float* B, int N, float* Out) 
 // so a = M^{-1} g - B K (X' W e) and H = M^{-1} A - B K B', B = M^{-1} C.
 int score_state(const double* T0, int n, int q, const double* variance, const double* error,
                 double scale, const double* X, int p, const double* Vp, double* a, double* H) {
-  using VecD = Eigen::VectorXd;
   MapCD T(T0, n, q);
   Eigen::Map<const VecD> var(variance, n), err(error, n);
   const double root = std::sqrt(scale);
@@ -190,5 +204,6 @@ int score_state(const double* T0, int n, int q, const double* variance, const do
 #define SPDEST_STR(x) SPDEST_STR2(x)
 extern const mgcvst::LaFns SPDEST_LA_TABLE;
 const mgcvst::LaFns SPDEST_LA_TABLE = {work_new, work_free, set_left, moments, trace1, spectrum_tn,
-                                       spectrum_nt, dgemm_nn, sgemm_tn, score_state,
+                                       spectra_nt, dgemm_nn, sgemm_tn, score_state, chol_factor,
+                                       chol_solve, curvature, weighted_cross,
                                        SPDEST_STR(SPDEST_LA_ISA)};

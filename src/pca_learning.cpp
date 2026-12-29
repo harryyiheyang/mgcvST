@@ -133,19 +133,60 @@ const float* raw_float(SEXP x) { return reinterpret_cast<const float*>(RAW(x)); 
 // Work space of one thread of the pair kernel.
 struct PairWork {
   mgcvst::LaWork la;
+  int k;
   VecD sv;
   mgcvst_spa::Scratch scratch;
+  // Pairs that wait for their spectrum: they are computed in groups.
+  struct Pending { Index row; double U, t1, t2, scale_i, scale_j; };
+  Pending pending[mgcvst::kSpectraBatch];
+  const double* Ri[mgcvst::kSpectraBatch];
+  const double* Rj[mgcvst::kSpectraBatch];
+  int waiting = 0;
   long above = 0;  // pairs whose remainder node lies above the largest leading value
   long skipped = 0;  // pairs left to the Gaussian lower-bound screen (status 4)
-  explicit PairWork(int k) : la(mgcvst::la(), k, k, false), sv(k) { scratch.reserve(k + 2); }
+  explicit PairWork(int k_)
+    : la(mgcvst::la(), k_, k_, false), k(k_), sv(k_ * mgcvst::kSpectraBatch) { scratch.reserve(k_ + 2); }
 };
+
+// The p-values of the waiting pairs: singular values of R_i R_j' as square
+// roots of the Gram eigenvalues (descending), as in the exact kernel
+// (la_kernel.cpp), then the saddlepoint of each pair.
+inline void spa_flush(double* out, Index rows, PairWork& w) {
+  int failed[mgcvst::kSpectraBatch];
+  const int k = w.k;
+  if (w.waiting) w.la.f.spectra_nt(w.la.p, w.waiting, w.Ri, w.Rj, w.sv.data(), failed);
+  for (int b = 0; b < w.waiting; ++b) {
+    if (failed[b]) continue;
+    const PairWork::Pending& z = w.pending[b];
+    const Index row = z.row;
+    const double* sv = w.sv.data() + (Index)b * k;
+    long double lead[4];
+    mgcvst_spa::leading_sums(sv, k, lead);
+    const double units2 = z.scale_i * z.scale_j;
+    const double tn[4] = {z.t1 / units2, z.t2 / (units2 * units2), 0.0, 0.0};
+    const mgcvst_spa::Remainder rem = mgcvst_spa::make_remainder(tn, lead, 2, sv[0]);
+    double lp[3] = {NA_REAL, NA_REAL, NA_REAL};
+    const double x = z.U / (std::sqrt(z.scale_i) * std::sqrt(z.scale_j));
+    const int status = mgcvst_spa::spa_pair(x, sv, k, rem, w.scratch, lp);
+    out[row + 7 * rows] = status;
+    if (status == 0) {
+      out[row + 3 * rows] = lp[0];
+      out[row + 4 * rows] = lp[1];
+      out[row + 5 * rows] = lp[2];
+      out[row + 6 * rows] = rem.kind;
+      if (mgcvst_spa::node_above_leading(rem, sv[0])) ++w.above;
+    }
+  }
+  w.waiting = 0;
+}
 
 // One pair: score U, the projected trace moments t1, t2 (unnormalized), the
 // scales and the factors R_i, R_j (k x k, column-major). Writes the eight
-// output columns U, t1, t2, three log p-values, remainder kind and status.
+// output columns U, t1, t2, three log p-values, remainder kind and status; the
+// last five of a pair that is not screened wait for spa_flush().
 inline void spa_pair_row(double* out, Index rows, Index row, double U, double t1,
                          double t2, double scale_i, double scale_j,
-                         const double* Ri, const double* Rj, int k, PairWork& w,
+                         const double* Ri, const double* Rj, PairWork& w,
                          double screen_z) {
   out[row] = U;
   out[row + rows] = t1;
@@ -176,26 +217,10 @@ inline void spa_pair_row(double* out, Index rows, Index row, double U, double t1
       return;
     }
   }
-  // Singular values of R_i R_j' as square roots of the Gram eigenvalues
-  // (descending), as in the exact kernel (la_kernel.cpp).
-  if (w.la.f.spectrum_nt(w.la.p, Ri, Rj, w.sv.data()) != 0) return;
-  const VecD& sv = w.sv;
-  long double lead[4];
-  mgcvst_spa::leading_sums(sv.data(), k, lead);
-  const double units2 = scale_i * scale_j;
-  const double tn[4] = {t1 / units2, t2 / (units2 * units2), 0.0, 0.0};
-  const mgcvst_spa::Remainder rem = mgcvst_spa::make_remainder(tn, lead, 2, sv[0]);
-  double lp[3] = {NA_REAL, NA_REAL, NA_REAL};
-  const double x = U / (std::sqrt(scale_i) * std::sqrt(scale_j));
-  const int status = mgcvst_spa::spa_pair(x, sv.data(), k, rem, w.scratch, lp);
-  out[row + 7 * rows] = status;
-  if (status == 0) {
-    out[row + 3 * rows] = lp[0];
-    out[row + 4 * rows] = lp[1];
-    out[row + 5 * rows] = lp[2];
-    out[row + 6 * rows] = rem.kind;
-    if (mgcvst_spa::node_above_leading(rem, sv[0])) ++w.above;
-  }
+  w.pending[w.waiting] = {row, U, t1, t2, scale_i, scale_j};
+  w.Ri[w.waiting] = Ri;
+  w.Rj[w.waiting] = Rj;
+  if (++w.waiting == mgcvst::kSpectraBatch) spa_flush(out, rows, w);
 }
 
 Rcpp::CharacterVector pair_columns() {
@@ -499,8 +524,9 @@ Rcpp::NumericMatrix mgcvst_pca_spa_pairs_cpp(const Eigen::Map<Eigen::MatrixXd> A
       const double U = A.col(a).dot(A.col(b));
       const double t1 = C.row(a).dot(C.row(b));
       const double t2 = S2.col(slot[a]).dot(K2.col(b));
-      spa_pair_row(o, np, t, U, t1, t2, sc[a], sc[b], &R(0, a), &R(0, b), k, work, screen_z);
+      spa_pair_row(o, np, t, U, t1, t2, sc[a], sc[b], &R(0, a), &R(0, b), work, screen_z);
     }
+    spa_flush(o, np, work);
 #ifdef _OPENMP
 #pragma omp atomic
 #endif
@@ -583,11 +609,12 @@ Rcpp::NumericMatrix mgcvst_pca_spa_block_cpp(const Eigen::Map<Eigen::MatrixXd> A
           const int il = tk.ib + ii, ig = i0 + il;
           if (jg <= ig) continue;
           spa_pair_row(o, np, offset[il] + (jg - ig - 1), Uab(ii, jj), T1(ii, jj),
-                       T2ab(ii, jj), sc[ig], sc[jg], &R(0, ig), &R(0, jg), k, work,
+                       T2ab(ii, jj), sc[ig], sc[jg], &R(0, ig), &R(0, jg), work,
                        screen_z);
         }
       }
     }
+    spa_flush(o, np, work);
 #ifdef _OPENMP
 #pragma omp atomic
 #endif

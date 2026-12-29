@@ -7,7 +7,9 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <memory>
 #include <vector>
+#include "sparse_chol.h"
 
 namespace mgcvst_sparse {
 
@@ -58,28 +60,6 @@ inline Mat project_coordinates(const Mat& value, const Vec& u) {
 
 inline Vec project_coordinates(const Vec& value, const Vec& u) {
   return value - u * u.dot(value);
-}
-
-inline Mat stored_ldlt_solve(const SpMat& L, const SpMat& U, const Vec& D,
-                             const Eigen::VectorXi& indices, const Mat& rhs) {
-  Eigen::PermutationMatrix<Eigen::Dynamic, Eigen::Dynamic, int> P(indices.size());
-  P.indices() = indices;
-  Mat answer = P * rhs;
-  L.triangularView<Eigen::UnitLower>().solveInPlace(answer);
-  answer.array().colwise() /= D.array();
-  U.triangularView<Eigen::UnitUpper>().solveInPlace(answer);
-  return P.inverse() * answer;
-}
-
-inline Mat stored_constrained_solve(const SpMat& L, const SpMat& U, const Vec& D,
-                                    const Eigen::VectorXi& indices, const Vec& g,
-                                    const Mat& rhs, const Vec& inverse_g,
-                                    double denominator) {
-  Mat answer = stored_ldlt_solve(L, U, D, indices, rhs);
-  const Eigen::RowVectorXd multiplier =
-    (g.transpose() * answer) / denominator;
-  answer.noalias() -= inverse_g * multiplier;
-  return answer;
 }
 
 struct SparsePrepared {
@@ -166,31 +146,81 @@ inline std::vector<ReconstructionUnit> parse_units(const Rcpp::List& units, int 
   return parsed;
 }
 
-// Reduced curvature C' (K - K S K - U Vp U') C / tau for the physical basis C,
-// built in 32-column blocks and symmetrized.
-template <class Basis>
-inline Mat reduced_curvature(const ReconstructionUnit& unit, const Basis& basis,
-                             const Vec& constraint) {
-  const int r = basis.cols();
-  const SpMat H_U = unit.H_L.transpose();
-  Mat M = Mat::Zero(r, r);
-  for (int first = 0; first < r; first += 32) {
-    const int width = std::min(32, r - first);
-    Mat V = basis.middleCols(first, width) / std::sqrt(unit.tau);
-    Mat Y = unit.K * V;
-    Mat SY = stored_constrained_solve(
-      unit.H_L, H_U, unit.H_D, unit.H_perm, constraint, Y,
-      unit.hinv_g, unit.hden
-    );
-    Y.noalias() -= unit.K * SY;
-    if (unit.U.cols()) {
-      Y.noalias() -= unit.U * (unit.Vp * (unit.U.transpose() * V));
-    }
-    M.middleCols(first, width) = basis.transpose() * Y /
-      std::sqrt(unit.tau);
+// Reduced curvature C' (K - K S K - U Vp U') C / tau of the features for the
+// physical basis C (m x r). The stored factors H = P' L D L' P of the features
+// have one pattern, which is analysed once; a feature with another pattern gets
+// its own analysis.
+class ReducedCurvature {
+public:
+  template <class Basis>
+  ReducedCurvature(const std::vector<ReconstructionUnit>& units, const Basis& basis)
+    : Ct_(basis.transpose()) {
+    if (!units.empty()) shared_.reset(new Pattern(units[0]));
   }
-  return 0.5 * (M + M.transpose());
-}
+
+  Mat operator()(const ReconstructionUnit& unit) const {
+    std::unique_ptr<Pattern> own;
+    if (!shared_->matches(unit)) own.reset(new Pattern(unit));
+    const Pattern& pattern = own ? *own : *shared_;
+    // Panels of the factor L D^{1/2}.
+    std::vector<double> value(pattern.symbolic.values(), 0.0);
+    const Vec root = unit.H_D.cwiseSqrt();
+    if (!root.allFinite()) throw std::runtime_error("The stored factor of a feature is not positive definite.");
+    size_t k = 0;
+    for (int j = 0; j < unit.H_L.outerSize(); ++j) {
+      for (SpMat::InnerIterator it(unit.H_L, j); it; ++it) value[pattern.slot[k++]] = it.value() * root[j];
+    }
+    const int r = Ct_.rows();
+    Mat M(r, r);
+    const mgcvst::CholView view = pattern.symbolic.view();
+    mgcvst::la().curvature(&view, value.data(), unit.K.outerIndexPtr(), unit.K.innerIndexPtr(),
+                           unit.K.valuePtr(), Ct_.data(), r, unit.hinv_g.data(), unit.hden,
+                           unit.U.data(), unit.U.cols(), unit.Vp.data(), unit.tau, M.data());
+    return M;
+  }
+
+private:
+  struct Pattern {
+    Eigen::VectorXi order;
+    SpMat L;
+    mgcvst::SparseCholSymbolic symbolic;
+    std::vector<long> slot;
+    explicit Pattern(const ReconstructionUnit& unit)
+      : order(unit.H_perm), L(unit.H_L), symbolic(in_input_order(unit)) {
+      const Eigen::VectorXi old = inverse(order);
+      for (int j = 0; j < L.outerSize(); ++j) {
+        for (SpMat::InnerIterator it(L, j); it; ++it) slot.push_back(symbolic.slot(old[it.row()], old[j]));
+      }
+    }
+    bool matches(const ReconstructionUnit& unit) const {
+      return unit.H_perm == order && unit.H_L.nonZeros() == L.nonZeros() &&
+        std::equal(L.outerIndexPtr(), L.outerIndexPtr() + L.outerSize() + 1, unit.H_L.outerIndexPtr()) &&
+        std::equal(L.innerIndexPtr(), L.innerIndexPtr() + L.nonZeros(), unit.H_L.innerIndexPtr());
+    }
+    static Eigen::VectorXi inverse(const Eigen::VectorXi& order) {
+      Eigen::VectorXi old(order.size());
+      for (int i = 0; i < order.size(); ++i) old[order[i]] = i;
+      return old;
+    }
+    // The pattern of L in the order of the variables, with the order of L.
+    static mgcvst::SparseCholSymbolic in_input_order(const ReconstructionUnit& unit) {
+      const Eigen::VectorXi old = inverse(unit.H_perm);
+      std::vector<Eigen::Triplet<double> > entry;
+      for (int j = 0; j < unit.H_L.outerSize(); ++j) {
+        for (SpMat::InnerIterator it(unit.H_L, j); it; ++it) {
+          entry.push_back(Eigen::Triplet<double>(std::max(old[it.row()], old[j]), std::min(old[it.row()], old[j]), 1.0));
+        }
+      }
+      SpMat S(unit.H_L.rows(), unit.H_L.cols());
+      S.setFromTriplets(entry.begin(), entry.end());
+      return mgcvst::SparseCholSymbolic(
+        S, std::vector<int>(unit.H_perm.data(), unit.H_perm.data() + unit.H_perm.size()));
+    }
+  };
+
+  const Mat Ct_;
+  std::unique_ptr<Pattern> shared_;
+};
 
 // Compact per-feature working model: eta = offset + X c + A b.
 struct FeatureModel {

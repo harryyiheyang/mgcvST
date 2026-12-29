@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include "nb_family.h"
+#include "sparse_chol.h"
 
 // [[Rcpp::depends(RcppEigen)]]
 // [[Rcpp::plugins(openmp)]]
@@ -32,8 +33,8 @@
 // c~ = (0, c); the last bracket is the log-determinant of H on the constraint.
 // Terms that depend on neither tau nor alpha are dropped.
 //
-// H is solved in blocks: S = A'WA + tau Q by a sparse Cholesky factor whose
-// symbolic analysis is done once, and the p columns of X by their dense Schur
+// H is solved in blocks: S = A'WA + tau Q by a supernodal sparse Cholesky
+// factor (sparse_chol.h) whose symbolic analysis is done once, and the p columns of X by their dense Schur
 // complement G = X'WX - (A'WX)' S^{-1} (A'WX).
 //
 // (log tau, log alpha) are updated jointly: line searches over each in turn
@@ -54,7 +55,7 @@ namespace {
 using namespace mgcvst_nb;
 typedef Eigen::MatrixXd Mat;
 typedef Eigen::SparseMatrix<double> SpMat;
-typedef Eigen::MappedSparseMatrix<double> MSpMat;
+typedef Eigen::Map<Eigen::SparseMatrix<double> > MSpMat;
 
 struct Control {
   double tol, tol_inner, rank_tol, eta_max;
@@ -72,34 +73,28 @@ struct Fit {
   std::string error;
 };
 
+// The pattern of A'WA + tau Q.
+SpMat pattern(const SpMat& A, const SpMat& Q) {
+  SpMat S = SpMat(A.transpose()) * A;
+  S += Q;
+  return S;
+}
+
 // One feature's problem and the factor it reuses.
 class Model {
 public:
   Model(const SpMat& A, const SpMat& Q, const Mat& X, const Vec& c,
-        const Control& ctl)
-    : A_(A), At_(A.transpose()), Q_(Q), X_(X), c_(c), ctl_(ctl),
-      n_(A.rows()), m_(A.cols()), p_(X.cols()) {
-    // The pattern of S = A'WA + tau Q is fixed: analyse it once and record
-    // where each product a_ij a_ik and each entry of Q lands in its values.
-    SpMat pattern = At_ * A_;
-    pattern += Q_;
-    pattern.makeCompressed();
-    S_ = pattern;
-    llt_.analyzePattern(S_);
-    auto slot = [&](int row, int col) {
-      const int* inner = S_.innerIndexPtr();
-      const int* outer = S_.outerIndexPtr();
-      const int* hit = std::lower_bound(inner + outer[col], inner + outer[col + 1], row);
-      if (hit == inner + outer[col + 1] || *hit != row) {
-        throw std::runtime_error("The pattern of A'A + Q is incomplete.");
-      }
-      return static_cast<int>(hit - inner);
-    };
-    // At_ is column-major over observations: column i holds row i of A.
+        const Control& ctl, const mgcvst::SparseCholSymbolic& symbolic)
+    : A_(A), At_(A.transpose()), Q_(Q), X_(X), Xt_(X.transpose()), Xs_(Xt_.sparseView()),
+      sparse_(4 * Xs_.nonZeros() <= X.size()), c_(c), ctl_(ctl),
+      n_(A.rows()), m_(A.cols()), p_(X.cols()), chol_(symbolic) {
+    // Where each product a_ij a_ik (j >= k) and each entry of the lower
+    // triangle of Q lands in the factor of S = A'WA + tau Q.
     for (int i = 0; i < n_; ++i) {
       for (SpMat::InnerIterator a(At_, i); a; ++a) {
         for (SpMat::InnerIterator b(At_, i); b; ++b) {
-          aa_slot_.push_back(slot(a.row(), b.row()));
+          if (a.row() < b.row()) continue;
+          aa_slot_.push_back(symbolic.slot(a.row(), b.row()));
           aa_value_.push_back(a.value() * b.value());
         }
       }
@@ -107,7 +102,8 @@ public:
     }
     for (int col = 0; col < m_; ++col) {
       for (SpMat::InnerIterator q(Q_, col); q; ++q) {
-        q_slot_.push_back(slot(q.row(), col));
+        if (q.row() < col) continue;
+        q_slot_.push_back(symbolic.slot(q.row(), col));
         q_value_.push_back(q.value());
       }
     }
@@ -288,18 +284,15 @@ private:
 
   // Factor S = A'WA + tau Q and the Schur complement of X.
   bool factor(const Vec& w, double tau) {
-    double* value = S_.valuePtr();
-    std::fill(value, value + S_.nonZeros(), 0.0);
+    std::vector<double>& value = chol_.values();
+    std::fill(value.begin(), value.end(), 0.0);
     int k = 0;
     for (int i = 0; i < n_; ++i) {
       for (const int end = aa_end_[i]; k < end; ++k) value[aa_slot_[k]] += w[i] * aa_value_[k];
     }
     for (size_t j = 0; j < q_slot_.size(); ++j) value[q_slot_[j]] += tau * q_value_[j];
-    llt_.factorize(S_);
-    if (llt_.info() != Eigen::Success) return false;
-    const Vec d = llt_.vectorD();
-    if (!(d.array() > 0).all()) return false;
-    logdet_S_ = d.array().log().sum();
+    if (!chol_.factor()) return false;
+    logdet_S_ = chol_.logdet();
     // The Newton system with the constraint c'u = 0, after the field is
     // eliminated: K (db, nu) = (rb - B'S^{-1}ru, -c'S^{-1}ru), with
     //   K = [ G, -b ; -b', -d ],  G = X'WX - B'S^{-1}B,  b = B'S^{-1}c,
@@ -307,15 +300,21 @@ private:
     // and log|G| + log(c'H^{-1}c) = log|det K|. G alone is nearly singular
     // along the intercept when the field can take a constant up, which the
     // constraint forbids; K is not.
-    Sic_ = llt_.solve(c_);
+    Sic_ = chol_.solve(c_);
     const double dcc = c_.dot(Sic_);
     if (!(dcc > 0) || !std::isfinite(dcc)) return false;
     Mat K(p_ + 1, p_ + 1);
     if (p_) {
-      const Mat WX = w.asDiagonal() * X_;
-      B_ = At_ * WX;
-      SiB_ = llt_.solve(B_);
-      const Mat G = X_.transpose() * WX - B_.transpose() * SiB_;
+      Mat G(p_, p_);
+      B_.resize(m_, p_);
+      if (sparse_) {
+        cross_sparse(w, G);
+      } else {
+        mgcvst::la().weighted_cross(At_.outerIndexPtr(), At_.innerIndexPtr(), At_.valuePtr(), Xt_.data(),
+                                    w.data(), n_, m_, p_, B_.data(), G.data());
+      }
+      SiB_ = chol_.solve(B_);
+      G = Mat(G.selfadjointView<Eigen::Lower>()) - B_.transpose() * SiB_;
       K.topLeftCorner(p_, p_) = 0.5 * (G + G.transpose());
       const Vec b = B_.transpose() * Sic_;
       K.topRightCorner(p_, 1) = -b;
@@ -341,9 +340,23 @@ private:
     return true;
   }
 
+  // B = A'WX and the lower triangle of G = X'WX from the nonzero entries of X
+  // (factor levels).
+  void cross_sparse(const Vec& w, Mat& G) {
+    B_.setZero();
+    G.setZero();
+    for (int i = 0; i < n_; ++i) {
+      for (SpMat::InnerIterator x(Xs_, i); x; ++x) {
+        const double wx = w[i] * x.value();
+        for (SpMat::InnerIterator a(At_, i); a; ++a) B_(a.row(), x.row()) += wx * a.value();
+        for (SpMat::InnerIterator z = x; z; ++z) G(z.row(), x.row()) += wx * z.value();
+      }
+    }
+  }
+
   // The Newton step of (beta, u) under c'u = 0, from the scores rb and ru.
   void solve(const Vec& rb, const Vec& ru, Vec& db, Vec& du) const {
-    const Vec t = llt_.solve(ru);
+    const Vec t = chol_.solve(ru);
     Vec rhs(p_ + 1);
     if (p_) rhs.head(p_) = rb - B_.transpose() * t;
     rhs[p_] = -c_.dot(t);
@@ -357,6 +370,9 @@ private:
   const SpMat At_;
   const SpMat& Q_;
   const Mat& X_;
+  const Mat Xt_;
+  const SpMat Xs_;      // X' by observation
+  const bool sparse_;   // at most a quarter of X is not zero
   const Vec& c_;
   const Control& ctl_;
   const int n_, m_, p_;
@@ -366,9 +382,9 @@ private:
   std::vector<std::vector<int>> sep_rows_;
   std::vector<double> tail_;
   double lfact_ = 0, logdet_S_ = 0, logdet_K_ = 0;
-  Eigen::SimplicialLDLT<SpMat> llt_;
-  SpMat S_;
-  std::vector<int> aa_slot_, aa_end_, q_slot_;
+  mgcvst::SparseChol chol_;
+  std::vector<long> aa_slot_, q_slot_;
+  std::vector<int> aa_end_;
   std::vector<double> aa_value_, q_value_;
   Mat B_, SiB_, Kinv_;
   Vec Sic_;
@@ -624,10 +640,10 @@ Fit fit_feature(Model& model, const Vec& y, const Vec& offset, bool poisson,
 // of the field variance of the feature.
 // [[Rcpp::export]]
 Rcpp::List mgcvst_spde_estimate_cpp(
-    const Eigen::MappedSparseMatrix<double>& Yt,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Yt,
     const Eigen::Map<Eigen::MatrixXd> X,
-    const Eigen::MappedSparseMatrix<double>& A,
-    const Eigen::MappedSparseMatrix<double>& Q,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q,
     const Eigen::Map<Eigen::VectorXd> constraint,
     const Eigen::Map<Eigen::MatrixXd> offset,
     const Rcpp::LogicalVector poisson,
@@ -685,13 +701,14 @@ Rcpp::List mgcvst_spde_estimate_cpp(
   std::vector<Fit> fit(features);
   // An error of the set-up (the sparse analysis) is raised here, outside the
   // parallel region, where an exception cannot be thrown.
-  { Model check(As, Qs, Xd, c, ctl); }
+  const mgcvst::SparseCholSymbolic symbolic(pattern(As, Qs));
+  { Model check(As, Qs, Xd, c, ctl, symbolic); }
 
 #ifdef _OPENMP
 #pragma omp parallel num_threads(threads)
 #endif
   {
-    Model model(As, Qs, Xd, c, ctl);
+    Model model(As, Qs, Xd, c, ctl, symbolic);
 #ifdef _OPENMP
 #pragma omp for schedule(dynamic, 1)
 #endif
@@ -748,8 +765,8 @@ Rcpp::List mgcvst_spde_estimate_cpp(
 Rcpp::NumericVector mgcvst_spde_laml_cpp(
     const Eigen::Map<Eigen::VectorXd> y,
     const Eigen::Map<Eigen::MatrixXd> X,
-    const Eigen::MappedSparseMatrix<double>& A,
-    const Eigen::MappedSparseMatrix<double>& Q,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q,
     const Eigen::Map<Eigen::VectorXd> constraint,
     const Eigen::Map<Eigen::VectorXd> offset,
     const Eigen::Map<Eigen::VectorXd> log_tau,
@@ -769,7 +786,8 @@ Rcpp::NumericVector mgcvst_spde_laml_cpp(
   const SpMat As = A, Qs = Q;
   const Mat Xd = X;
   const Vec c = constraint, yv = y, off = offset;
-  Model model(As, Qs, Xd, c, ctl);
+  const mgcvst::SparseCholSymbolic symbolic(pattern(As, Qs));
+  Model model(As, Qs, Xd, c, ctl, symbolic);
   model.set_feature(yv, off);
   Rcpp::NumericVector out(log_tau.size());
   for (int k = 0; k < log_tau.size(); ++k) {

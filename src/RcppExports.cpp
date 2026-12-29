@@ -59,15 +59,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_compact_units_cpp
-Rcpp::List mgcvst_compact_units_cpp(const Eigen::MappedSparseMatrix<double>& A, const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::MappedSparseMatrix<double>& X, const Rcpp::NumericMatrix& B, const Rcpp::NumericMatrix& C, const Rcpp::NumericMatrix& O, const Rcpp::IntegerVector& family, const Rcpp::NumericVector& size, const Rcpp::NumericVector& dispersion, const Eigen::Map<Eigen::VectorXd> tau, const Eigen::Map<Eigen::MatrixXd> a, int threads, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> nuisance_precision);
+Rcpp::List mgcvst_compact_units_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& A, const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::SparseMatrix<double> >& X, const Rcpp::NumericMatrix& B, const Rcpp::NumericMatrix& C, const Rcpp::NumericMatrix& O, const Rcpp::IntegerVector& family, const Rcpp::NumericVector& size, const Rcpp::NumericVector& dispersion, const Eigen::Map<Eigen::VectorXd> tau, const Eigen::Map<Eigen::MatrixXd> a, int threads, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> nuisance_precision);
 RcppExport SEXP _spdeST_mgcvst_compact_units_cpp(SEXP ASEXP, SEXP Q_mapSEXP, SEXP constraintSEXP, SEXP XSEXP, SEXP BSEXP, SEXP CSEXP, SEXP OSEXP, SEXP familySEXP, SEXP sizeSEXP, SEXP dispersionSEXP, SEXP tauSEXP, SEXP aSEXP, SEXP threadsSEXP, SEXP preparedSEXP, SEXP nuisance_precisionSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A(ASEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type X(XSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type X(XSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type B(BSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type C(CSEXP);
     Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type O(OSEXP);
@@ -107,12 +107,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_nb_null_batch_cpp
-Rcpp::List mgcvst_nb_null_batch_cpp(const Eigen::MappedSparseMatrix<double>& Yt, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> offset, const Rcpp::LogicalVector poisson, double alpha_max, double alpha_fixed, double tol, int maxit_outer, int maxit_inner, double alpha_min, double step_bound, double step_fallback, int maxit_halving, double eta_max, double rank_tol, int threads);
+Rcpp::List mgcvst_nb_null_batch_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& Yt, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> offset, const Rcpp::LogicalVector poisson, double alpha_max, double alpha_fixed, double tol, int maxit_outer, int maxit_inner, double alpha_min, double step_bound, double step_fallback, int maxit_halving, double eta_max, double rank_tol, int threads);
 RcppExport SEXP _spdeST_mgcvst_nb_null_batch_cpp(SEXP YtSEXP, SEXP XSEXP, SEXP offsetSEXP, SEXP poissonSEXP, SEXP alpha_maxSEXP, SEXP alpha_fixedSEXP, SEXP tolSEXP, SEXP maxit_outerSEXP, SEXP maxit_innerSEXP, SEXP alpha_minSEXP, SEXP step_boundSEXP, SEXP step_fallbackSEXP, SEXP maxit_halvingSEXP, SEXP eta_maxSEXP, SEXP rank_tolSEXP, SEXP threadsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Yt(YtSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Yt(YtSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type offset(offsetSEXP);
     Rcpp::traits::input_parameter< const Rcpp::LogicalVector >::type poisson(poissonSEXP);
@@ -326,12 +326,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_sparse_prepare_cpp
-SEXP mgcvst_sparse_prepare_cpp(const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::VectorXd> constraint);
+SEXP mgcvst_sparse_prepare_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::VectorXd> constraint);
 RcppExport SEXP _spdeST_mgcvst_sparse_prepare_cpp(SEXP Q_mapSEXP, SEXP constraintSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     rcpp_result_gen = Rcpp::wrap(mgcvst_sparse_prepare_cpp(Q_map, constraint));
     return rcpp_result_gen;
@@ -349,12 +349,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_sparse_observation_basis_cpp
-Rcpp::List mgcvst_sparse_observation_basis_cpp(const Eigen::MappedSparseMatrix<double>& A_map, const Eigen::Map<Eigen::VectorXd> constraint, SEXP prepared);
+Rcpp::List mgcvst_sparse_observation_basis_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& A_map, const Eigen::Map<Eigen::VectorXd> constraint, SEXP prepared);
 RcppExport SEXP _spdeST_mgcvst_sparse_observation_basis_cpp(SEXP A_mapSEXP, SEXP constraintSEXP, SEXP preparedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A_map(A_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A_map(A_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< SEXP >::type prepared(preparedSEXP);
     rcpp_result_gen = Rcpp::wrap(mgcvst_sparse_observation_basis_cpp(A_map, constraint, prepared));
@@ -362,13 +362,13 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_sparse_batch_cpp
-Rcpp::List mgcvst_sparse_batch_cpp(const Eigen::MappedSparseMatrix<double>& A_map, const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> E, const Eigen::Map<Eigen::MatrixXd> D, const Eigen::Map<Eigen::VectorXd> tau, int threads, int block_size, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> nuisance_precision);
+Rcpp::List mgcvst_sparse_batch_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& A_map, const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::MatrixXd> E, const Eigen::Map<Eigen::MatrixXd> D, const Eigen::Map<Eigen::VectorXd> tau, int threads, int block_size, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> nuisance_precision);
 RcppExport SEXP _spdeST_mgcvst_sparse_batch_cpp(SEXP A_mapSEXP, SEXP Q_mapSEXP, SEXP constraintSEXP, SEXP XSEXP, SEXP ESEXP, SEXP DSEXP, SEXP tauSEXP, SEXP threadsSEXP, SEXP block_sizeSEXP, SEXP preparedSEXP, SEXP nuisance_precisionSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A_map(A_mapSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A_map(A_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type E(ESEXP);
@@ -383,13 +383,13 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_sparse_materialize_reduced_cpp
-Rcpp::List mgcvst_sparse_materialize_reduced_cpp(const Rcpp::List& units, const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> coordinate, const Eigen::Map<Eigen::MatrixXd> basis, int threads, SEXP prepared);
+Rcpp::List mgcvst_sparse_materialize_reduced_cpp(const Rcpp::List& units, const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> coordinate, const Eigen::Map<Eigen::MatrixXd> basis, int threads, SEXP prepared);
 RcppExport SEXP _spdeST_mgcvst_sparse_materialize_reduced_cpp(SEXP unitsSEXP, SEXP Q_mapSEXP, SEXP constraintSEXP, SEXP coordinateSEXP, SEXP basisSEXP, SEXP threadsSEXP, SEXP preparedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::List& >::type units(unitsSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type coordinate(coordinateSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type basis(basisSEXP);
@@ -400,13 +400,13 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_sparse_materialize_pca_cpp
-Rcpp::List mgcvst_sparse_materialize_pca_cpp(const Rcpp::List& units, const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> coordinate, const Eigen::Map<Eigen::MatrixXd> basis, Rcpp::Nullable<Rcpp::NumericMatrix> pca_basis, const Rcpp::LogicalVector& pack, int threads, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> V);
+Rcpp::List mgcvst_sparse_materialize_pca_cpp(const Rcpp::List& units, const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> coordinate, const Eigen::Map<Eigen::MatrixXd> basis, Rcpp::Nullable<Rcpp::NumericMatrix> pca_basis, const Rcpp::LogicalVector& pack, int threads, SEXP prepared, Rcpp::Nullable<Rcpp::NumericMatrix> V);
 RcppExport SEXP _spdeST_mgcvst_sparse_materialize_pca_cpp(SEXP unitsSEXP, SEXP Q_mapSEXP, SEXP constraintSEXP, SEXP coordinateSEXP, SEXP basisSEXP, SEXP pca_basisSEXP, SEXP packSEXP, SEXP threadsSEXP, SEXP preparedSEXP, SEXP VSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Rcpp::List& >::type units(unitsSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type coordinate(coordinateSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type basis(basisSEXP);
@@ -420,15 +420,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_spde_estimate_cpp
-Rcpp::List mgcvst_spde_estimate_cpp(const Eigen::MappedSparseMatrix<double>& Yt, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::MappedSparseMatrix<double>& A, const Eigen::MappedSparseMatrix<double>& Q, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> offset, const Rcpp::LogicalVector poisson, const Rcpp::NumericVector alpha_start, const Rcpp::NumericVector log_tau_start, const Rcpp::NumericVector log_tau_max, double tol, double tol_inner, int maxit_inner, int maxit_halving, int maxit_line, int maxit_outer, double log_tau_min, double alpha_min, double alpha_max, double eta_max, double rank_tol, double fd_step, double step_max, int threads);
+Rcpp::List mgcvst_spde_estimate_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& Yt, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::SparseMatrix<double> >& A, const Eigen::Map<Eigen::SparseMatrix<double> >& Q, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::MatrixXd> offset, const Rcpp::LogicalVector poisson, const Rcpp::NumericVector alpha_start, const Rcpp::NumericVector log_tau_start, const Rcpp::NumericVector log_tau_max, double tol, double tol_inner, int maxit_inner, int maxit_halving, int maxit_line, int maxit_outer, double log_tau_min, double alpha_min, double alpha_max, double eta_max, double rank_tol, double fd_step, double step_max, int threads);
 RcppExport SEXP _spdeST_mgcvst_spde_estimate_cpp(SEXP YtSEXP, SEXP XSEXP, SEXP ASEXP, SEXP QSEXP, SEXP constraintSEXP, SEXP offsetSEXP, SEXP poissonSEXP, SEXP alpha_startSEXP, SEXP log_tau_startSEXP, SEXP log_tau_maxSEXP, SEXP tolSEXP, SEXP tol_innerSEXP, SEXP maxit_innerSEXP, SEXP maxit_halvingSEXP, SEXP maxit_lineSEXP, SEXP maxit_outerSEXP, SEXP log_tau_minSEXP, SEXP alpha_minSEXP, SEXP alpha_maxSEXP, SEXP eta_maxSEXP, SEXP rank_tolSEXP, SEXP fd_stepSEXP, SEXP step_maxSEXP, SEXP threadsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Yt(YtSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Yt(YtSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A(ASEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q(QSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type offset(offsetSEXP);
     Rcpp::traits::input_parameter< const Rcpp::LogicalVector >::type poisson(poissonSEXP);
@@ -454,15 +454,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_spde_laml_cpp
-Rcpp::NumericVector mgcvst_spde_laml_cpp(const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::MappedSparseMatrix<double>& A, const Eigen::MappedSparseMatrix<double>& Q, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::VectorXd> offset, const Eigen::Map<Eigen::VectorXd> log_tau, const Eigen::Map<Eigen::VectorXd> alpha, double tol_inner, int maxit_inner, int maxit_halving, double eta_max, double rank_tol);
+Rcpp::NumericVector mgcvst_spde_laml_cpp(const Eigen::Map<Eigen::VectorXd> y, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::SparseMatrix<double> >& A, const Eigen::Map<Eigen::SparseMatrix<double> >& Q, const Eigen::Map<Eigen::VectorXd> constraint, const Eigen::Map<Eigen::VectorXd> offset, const Eigen::Map<Eigen::VectorXd> log_tau, const Eigen::Map<Eigen::VectorXd> alpha, double tol_inner, int maxit_inner, int maxit_halving, double eta_max, double rank_tol);
 RcppExport SEXP _spdeST_mgcvst_spde_laml_cpp(SEXP ySEXP, SEXP XSEXP, SEXP ASEXP, SEXP QSEXP, SEXP constraintSEXP, SEXP offsetSEXP, SEXP log_tauSEXP, SEXP alphaSEXP, SEXP tol_innerSEXP, SEXP maxit_innerSEXP, SEXP maxit_halvingSEXP, SEXP eta_maxSEXP, SEXP rank_tolSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type y(ySEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A(ASEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q(QSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A(ASEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q(QSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type constraint(constraintSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type offset(offsetSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type log_tau(log_tauSEXP);
@@ -477,15 +477,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // mgcvst_spde_score_cpp
-Rcpp::List mgcvst_spde_score_cpp(const Eigen::MappedSparseMatrix<double>& A_map, const Eigen::MappedSparseMatrix<double>& Q_map, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::MappedSparseMatrix<double>& Yt, const Eigen::Map<Eigen::MatrixXd> offset, const Eigen::Map<Eigen::MatrixXd> beta, const Eigen::Map<Eigen::VectorXd> alpha, int threads, int block_size, double spectrum_tol, double spa_centre_tol, double spa_root_tol, int spa_root_maxit);
+Rcpp::List mgcvst_spde_score_cpp(const Eigen::Map<Eigen::SparseMatrix<double> >& A_map, const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map, const Eigen::Map<Eigen::MatrixXd> X, const Eigen::Map<Eigen::SparseMatrix<double> >& Yt, const Eigen::Map<Eigen::MatrixXd> offset, const Eigen::Map<Eigen::MatrixXd> beta, const Eigen::Map<Eigen::VectorXd> alpha, int threads, int block_size, double spectrum_tol, double spa_centre_tol, double spa_root_tol, int spa_root_maxit);
 RcppExport SEXP _spdeST_mgcvst_spde_score_cpp(SEXP A_mapSEXP, SEXP Q_mapSEXP, SEXP XSEXP, SEXP YtSEXP, SEXP offsetSEXP, SEXP betaSEXP, SEXP alphaSEXP, SEXP threadsSEXP, SEXP block_sizeSEXP, SEXP spectrum_tolSEXP, SEXP spa_centre_tolSEXP, SEXP spa_root_tolSEXP, SEXP spa_root_maxitSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type A_map(A_mapSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Q_map(Q_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type A_map(A_mapSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Q_map(Q_mapSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type X(XSEXP);
-    Rcpp::traits::input_parameter< const Eigen::MappedSparseMatrix<double>& >::type Yt(YtSEXP);
+    Rcpp::traits::input_parameter< const Eigen::Map<Eigen::SparseMatrix<double> >& >::type Yt(YtSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type offset(offsetSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::MatrixXd> >::type beta(betaSEXP);
     Rcpp::traits::input_parameter< const Eigen::Map<Eigen::VectorXd> >::type alpha(alphaSEXP);

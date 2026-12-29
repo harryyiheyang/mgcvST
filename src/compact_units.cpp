@@ -47,8 +47,8 @@ struct Compact {
   }
 };
 
-Compact parse_compact(const Eigen::MappedSparseMatrix<double>& A,
-                      const Eigen::MappedSparseMatrix<double>& X,
+Compact parse_compact(const Eigen::Map<Eigen::SparseMatrix<double> >& A,
+                      const Eigen::Map<Eigen::SparseMatrix<double> >& X,
                       const Rcpp::NumericMatrix& B, const Rcpp::NumericMatrix& C,
                       const Rcpp::NumericMatrix& O, const Rcpp::IntegerVector& family,
                       const Rcpp::NumericVector& size,
@@ -90,10 +90,10 @@ Mat penalty_matrix(const Rcpp::Nullable<Rcpp::NumericMatrix>& precision, int px,
 // saved full-space score of each feature.
 // [[Rcpp::export]]
 Rcpp::List mgcvst_compact_units_cpp(
-    const Eigen::MappedSparseMatrix<double>& A,
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::VectorXd> constraint,
-    const Eigen::MappedSparseMatrix<double>& X,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& X,
     const Rcpp::NumericMatrix& B, const Rcpp::NumericMatrix& C,
     const Rcpp::NumericMatrix& O, const Rcpp::IntegerVector& family,
     const Rcpp::NumericVector& size, const Rcpp::NumericVector& dispersion,

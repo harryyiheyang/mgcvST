@@ -30,7 +30,7 @@ struct FeatureResult {
 
 // [[Rcpp::export]]
 SEXP mgcvst_sparse_prepare_cpp(
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::VectorXd> constraint) {
   const SpMat Q = Q_map;
   if (Q.rows() != Q.cols() || Q.rows() < 2) {
@@ -60,7 +60,7 @@ bool mgcvst_sparse_prepared_valid_cpp(SEXP prepared) {
 // constraint in B coordinates.
 // [[Rcpp::export]]
 Rcpp::List mgcvst_sparse_observation_basis_cpp(
-    const Eigen::MappedSparseMatrix<double>& A_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A_map,
     const Eigen::Map<Eigen::VectorXd> constraint,
     SEXP prepared = R_NilValue) {
   const SpMat A = A_map;
@@ -101,8 +101,8 @@ Rcpp::List mgcvst_sparse_observation_basis_cpp(
 // constraint).
 // [[Rcpp::export]]
 Rcpp::List mgcvst_sparse_batch_cpp(
-    const Eigen::MappedSparseMatrix<double>& A_map,
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& A_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::VectorXd> constraint,
     const Eigen::Map<Eigen::MatrixXd> X,
     const Eigen::Map<Eigen::MatrixXd> E,
@@ -262,7 +262,7 @@ Rcpp::List mgcvst_sparse_batch_cpp(
 // [[Rcpp::export]]
 Rcpp::List mgcvst_sparse_materialize_reduced_cpp(
     const Rcpp::List& units,
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::VectorXd> constraint,
     const Eigen::Map<Eigen::MatrixXd> coordinate,
     const Eigen::Map<Eigen::MatrixXd> basis,
@@ -291,7 +291,7 @@ Rcpp::List mgcvst_sparse_materialize_reduced_cpp(
 
   const int features = units.size();
   const std::vector<ReconstructionUnit> parsed = parse_units(units, m);
-  const Vec g = constraint;
+  const ReducedCurvature reduced_curvature(parsed, basis);
   std::vector<FeatureResult> result(features);
   int failed = 0;
 #ifdef _OPENMP
@@ -301,7 +301,7 @@ Rcpp::List mgcvst_sparse_materialize_reduced_cpp(
     try {
       const ReconstructionUnit& unit = parsed[f];
       result[f].a = coordinate.transpose() * unit.a;
-      result[f].M = reduced_curvature(unit, basis, g);
+      result[f].M = reduced_curvature(unit);
       result[f].statistic = result[f].a.squaredNorm();
       result[f].Vp = unit.Vp;
       result[f].constraint_norm = unit.constraint_norm;
@@ -346,7 +346,7 @@ Rcpp::List mgcvst_sparse_materialize_reduced_cpp(
 // [[Rcpp::export]]
 Rcpp::List mgcvst_sparse_materialize_pca_cpp(
     const Rcpp::List& units,
-    const Eigen::MappedSparseMatrix<double>& Q_map,
+    const Eigen::Map<Eigen::SparseMatrix<double> >& Q_map,
     const Eigen::Map<Eigen::VectorXd> constraint,
     const Eigen::Map<Eigen::MatrixXd> coordinate,
     const Eigen::Map<Eigen::MatrixXd> basis,
@@ -385,7 +385,7 @@ Rcpp::List mgcvst_sparse_materialize_pca_cpp(
     Rcpp::stop("prepared is not aligned with Q and constraint.");
   }
   const std::vector<ReconstructionUnit> parsed = parse_units(units, m);
-  const Vec g = constraint;
+  const ReducedCurvature reduced_curvature(parsed, basis);
   Mat A(q, features), C(features, r);
   Vec fro2(features), statistic(features), trace(features);
   Rcpp::NumericMatrix Rout((Eigen::Index)kv * kv, features);
@@ -406,8 +406,7 @@ Rcpp::List mgcvst_sparse_materialize_pca_cpp(
     for (int f = 0; f < features; ++f) {
       try {
         const ReconstructionUnit& unit = parsed[f];
-        const Mat Mraw = reduced_curvature(unit, basis, g);
-        const Mat M = 0.5 * (Mraw + Mraw.transpose());
+        const Mat M = reduced_curvature(unit);
         A.col(f) = coordinate.transpose() * unit.a;
         statistic[f] = A.col(f).squaredNorm();
         double sc = NA_REAL, f2 = NA_REAL, tr = NA_REAL;
